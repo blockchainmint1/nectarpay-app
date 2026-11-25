@@ -5,6 +5,7 @@ import { hashes, getPublicKey, sign } from "@noble/secp256k1";
 import { sha256 } from "@noble/hashes/sha256";
 import { ripemd160 } from "@noble/hashes/ripemd160";
 import { hmac } from "@noble/hashes/hmac";
+import { EGIVING_PROGRAM_ADDRESS } from "./egiving";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (hashes as any).sha256 = (m: Uint8Array) => sha256(m);
@@ -79,11 +80,17 @@ export function signTxcMessage(message: string, priv: Uint8Array): string {
   return btoa(s);
 }
 
-export function buildSignedList(causes: Cause[], priv: Uint8Array, issuedAt = new Date().toISOString()) {
-  const signed_payload = JSON.stringify({ issued_at: issuedAt, causes });
+export function buildSignedList(
+  causes: Cause[],
+  priv: Uint8Array,
+  issuedAt = new Date().toISOString(),
+  programAddress = EGIVING_PROGRAM_ADDRESS,
+) {
+  const signed_payload = JSON.stringify({ issued_at: issuedAt, program_address: programAddress, causes });
   return {
     issued_at: issuedAt,
     count: causes.length,
+    program_address: programAddress,
     causes,
     signed_payload,
     signer: signerAddress(priv),

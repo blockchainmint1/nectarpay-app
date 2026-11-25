@@ -13,7 +13,8 @@ const Query = z.object({
   code: z.string().regex(/^[A-Za-z0-9]{2,12}$/).optional(),
 });
 
-// Public, signed list of approved churches. Program address is never included.
+// Public, signed list of approved charitable organizations, plus the fixed 2%
+// program_address (top-level & inside signed_payload, never inside causes[]).
 export const Route = createFileRoute("/api/public/v1/egiving/causes")({
   server: {
     handlers: {
