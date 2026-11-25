@@ -421,6 +421,13 @@
       "when": 1795623030806,
       "tag": "0059_wallet_payment_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795627844108,
+      "tag": "0060_nectargive_institution_sync",
+      "breakpoints": true
     }
   ]
 }

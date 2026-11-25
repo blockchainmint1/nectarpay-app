@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { normalizeDomains } from "@/lib/card-partners";
 import { setCardPartnerSecret } from "@/lib/card-partners.functions";
 import { EGIVING_PROGRAM_ADDRESS } from "@/lib/egiving";
+import { INSTITUTION_CATEGORY_LABEL, type InstitutionCategory } from "@/lib/nectargive-institutions";
 
 export const Route = createFileRoute("/_authenticated/admin/give")({
   component: AdminGive,
@@ -50,7 +51,7 @@ function AdminGive() {
   );
 }
 
-function SectionHeader({ icon, title, text, onAdd, adding }: { icon: ReactNode; title: string; text: string; onAdd: () => void; adding: boolean }) {
+function SectionHeader({ icon, title, text, onAdd, adding, right }: { icon: ReactNode; title: string; text: string; onAdd?: () => void; adding?: boolean; right?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex gap-3">
@@ -60,9 +61,11 @@ function SectionHeader({ icon, title, text, onAdd, adding }: { icon: ReactNode; 
           <p className="max-w-2xl text-sm text-muted-foreground">{text}</p>
         </div>
       </div>
-      <Button size="sm" variant={adding ? "outline" : "default"} onClick={onAdd}>
-        <Plus className="mr-1 h-4 w-4" />{adding ? "Close" : "Add"}
-      </Button>
+      {onAdd ? (
+        <Button size="sm" variant={adding ? "outline" : "default"} onClick={onAdd}>
+          <Plus className="mr-1 h-4 w-4" />{adding ? "Close" : "Add"}
+        </Button>
+      ) : right}
     </div>
   );
 }
@@ -248,6 +251,18 @@ function WalletRow({ p, open, onToggle, onChange }: { p: Partner; open: boolean;
 
 /* ---------------- Approved donation recipients ---------------- */
 
+function formatSyncTime(iso: string | null | undefined) {
+  if (!iso) return "Not synced yet";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "Not synced yet";
+  return new Date(ms).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function categoryLabel(cat: string | null | undefined) {
+  if (cat && cat in INSTITUTION_CATEGORY_LABEL) return INSTITUTION_CATEGORY_LABEL[cat as InstitutionCategory];
+  return "Charity";
+}
+
 function RecipientsSection() {
   const q = useQuery({
     queryKey: ["admin", "egiving-recipients"],
@@ -257,50 +272,49 @@ function RecipientsSection() {
       return data;
     },
   });
-  const [adding, setAdding] = useState(false);
+  const syncQ = useQuery({
+    queryKey: ["admin", "hme-give-sync"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hme_give_sync")
+        .select("last_synced_at, last_attempt_at, last_error, recipient_count")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
   const [open, setOpen] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const kind = "church" as const;
 
-  async function add() {
-    const a = address.trim();
-    if (!name.trim() || !/^[A-Za-z0-9]{25,90}$/.test(a)) return toast.error("Enter a name and a valid TEXITcoin address.");
-    const { error } = await supabase.from("egiving_recipients").insert({ address: a, kind, name: name.trim() });
-    if (error) return toast.error(error.message);
-    setName(""); setAddress(""); setAdding(false);
-    toast.success("Recipient added.");
-    void q.refetch();
-  }
-
-  async function toggle(addr: string, active: boolean) {
-    // For HME Give churches, switching off is a local block that survives their next list update.
-    const { error } = await supabase.from("egiving_recipients").update({ active, blocked: false }).eq("address", addr);
-    if (error) return toast.error(error.message);
-    void q.refetch();
-  }
+  const lastSynced = syncQ.data?.last_synced_at ?? null;
+  const lastError = syncQ.data?.last_error ?? null;
 
   return (
     <section className="space-y-4">
-      <SectionHeader icon={<HeartHandshake className="h-5 w-5" />} title="Donation recipients"
-        text="A payment only gets the community discount when the non-store shares go to a charitable organization listed here plus the NectarGive program wallet above."
-        onAdd={() => setAdding((a) => !a)} adding={adding} />
+      <SectionHeader
+        icon={<HeartHandshake className="h-5 w-5" />}
+        title="Donation recipients"
+        text="Synced automatically from NectarGive (give.nectar-pay.com). Read-only here — donation addresses and active status are managed in NectarGive."
+        right={
+          <div className="text-right text-xs text-muted-foreground">
+            <div className="font-medium text-foreground">Last synced</div>
+            <div>{syncQ.isLoading ? "Loading…" : formatSyncTime(lastSynced)}</div>
+          </div>
+        }
+      />
 
-
-      {adding && (
-        <Card className="grid gap-3 p-4 sm:grid-cols-[1fr_2fr_auto] sm:items-center">
-          <Input placeholder="Name (e.g. Peoria Food Bank)" value={name} onChange={(e) => setName(e.target.value)} />
-          <Input placeholder="TEXITcoin address" value={address} onChange={(e) => setAddress(e.target.value)} className="font-mono" />
-          <Button onClick={add}>Add</Button>
+      {lastError && (
+        <Card className="border-warning/40 bg-warning/10 p-3 text-xs text-warning">
+          Last sync issue: {lastError}
         </Card>
       )}
 
       <Card className="overflow-hidden p-0">
         <div className="hidden grid-cols-[1fr_auto_1.4fr_auto_2rem] gap-4 border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground md:grid">
-          <span>Name</span><span>Type</span><span>Address</span><span>On</span><span />
+          <span>Name</span><span>Category</span><span>Donation address</span><span>Status</span><span />
         </div>
         {q.isLoading ? <p className="p-4 text-sm text-muted-foreground">Loading…</p> : (q.data ?? []).length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">No recipients yet. Add at least one charitable organization.</p>
+          <p className="p-4 text-sm text-muted-foreground">No institutions synced yet from NectarGive.</p>
         ) : (q.data ?? []).map((r) => {
           const isOpen = open === r.address;
           return (
@@ -308,24 +322,31 @@ function RecipientsSection() {
               <div className="grid cursor-pointer grid-cols-[1fr_auto_auto_2rem] items-center gap-4 px-4 py-3 hover:bg-muted/30 md:grid-cols-[1fr_auto_1.4fr_auto_2rem]"
                 onClick={() => setOpen(isOpen ? null : r.address)}>
                 <span className="font-medium">{r.name}</span>
-                <Pill tone={r.source === "hme_give" ? "good" : "primary"}>{r.source === "hme_give" ? "Old HME Give entry" : "Charity"}</Pill>
+                <Pill tone="primary">{categoryLabel(r.category)}</Pill>
                 <span className="hidden truncate font-mono text-xs text-muted-foreground md:block">{r.address.slice(0, 8)}…{r.address.slice(-6)}</span>
-                <div onClick={(e) => e.stopPropagation()}>
-                  <Switch checked={r.active} onCheckedChange={(v) => toggle(r.address, v)} aria-label={`${r.name} on`} />
-                </div>
+                <Pill tone={r.active ? "good" : "muted"}>{r.active ? "Active" : "Hidden"}</Pill>
                 <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </div>
               {isOpen && (
                 <div className="space-y-2 border-t border-border/60 bg-muted/20 px-4 py-4 text-sm">
-                  <div className="text-xs text-muted-foreground">Full TEXITcoin address</div>
+                  <div className="text-xs text-muted-foreground">Donation address (read-only · managed in NectarGive)</div>
                   <div className="flex flex-wrap items-center gap-2">
                     <code className="break-all font-mono text-xs">{r.address}</code>
                     <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(r.address); toast.success("Copied."); }}>Copy</Button>
                   </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
+                    {r.slug && <span>Slug: <span className="font-mono text-foreground">{r.slug}</span></span>}
+                    {r.coin_id && <span>Coin ID: <span className="font-mono text-foreground">{r.coin_id}</span></span>}
+                    {r.synced_at && <span>Updated: {formatSyncTime(r.synced_at)}</span>}
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-xs">
+                    {r.give_url && <a href={r.give_url} target="_blank" rel="noreferrer" className="text-primary underline">Give page</a>}
+                    {r.page_url && <a href={r.page_url} target="_blank" rel="noreferrer" className="text-primary underline">Institution page</a>}
+                    {r.website && <a href={r.website} target="_blank" rel="noreferrer" className="text-primary underline">Website</a>}
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {r.active ? "Payments to this address count toward the eGiving discount." : "Switched off — payments to this address won't qualify."}
                   </p>
-                  {r.kind === "church" && <CauseDetails r={r} onSaved={() => void q.refetch()} />}
                 </div>
               )}
             </div>
@@ -333,37 +354,6 @@ function RecipientsSection() {
         })}
       </Card>
     </section>
-  );
-}
-
-type CauseRow = { address: string; code: string | null; city: string | null; blurb: string | null; featured: boolean };
-
-function CauseDetails({ r, onSaved }: { r: CauseRow; onSaved: () => void }) {
-  const [code, setCode] = useState(r.code ?? "");
-  const [city, setCity] = useState(r.city ?? "");
-  const [blurb, setBlurb] = useState(r.blurb ?? "");
-  const [featured, setFeatured] = useState(r.featured);
-  async function save() {
-    const c = code.trim().toUpperCase();
-    if (c && !/^[A-Z0-9]{2,12}$/.test(c)) return toast.error("Code must be 2–12 letters or numbers.");
-    if (blurb.length > 500) return toast.error("Keep the description under 500 characters.");
-    const { error } = await supabase.from("egiving_recipients")
-      .update({ code: c || null, city: city.trim() || null, blurb: blurb.trim() || null, featured })
-      .eq("address", r.address);
-    if (error) return toast.error(error.message.includes("egiving_recipients_code_ci") ? "That code is already used by another organization." : error.message);
-    toast.success("Saved — wallets see it on the public list.");
-    onSaved();
-  }
-  return (
-    <div className="grid gap-2 pt-2 sm:grid-cols-[8rem_1fr]">
-      <Input placeholder="Code (e.g. CCV)" value={code} onChange={(e) => setCode(e.target.value)} className="font-mono uppercase" />
-      <Input placeholder="City (e.g. Peoria, AZ)" value={city} onChange={(e) => setCity(e.target.value)} />
-      <Input placeholder="Short description members will see" value={blurb} onChange={(e) => setBlurb(e.target.value)} className="sm:col-span-2" />
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Switch checked={featured} onCheckedChange={setFeatured} aria-label="Featured" /> Suggest to members
-      </label>
-      <div className="sm:text-right"><Button size="sm" onClick={save}>Save details</Button></div>
-    </div>
   );
 }
 

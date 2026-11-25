@@ -703,42 +703,63 @@ export type Database = {
           address: string
           blocked: boolean
           blurb: string | null
+          category: string | null
           city: string | null
           code: string | null
+          coin_id: string | null
           created_at: string
           featured: boolean
+          give_url: string | null
           kind: string
+          logo_url: string | null
           name: string
+          page_url: string | null
+          slug: string | null
           source: string
           synced_at: string | null
+          website: string | null
         }
         Insert: {
           active?: boolean
           address: string
           blocked?: boolean
           blurb?: string | null
+          category?: string | null
           city?: string | null
           code?: string | null
+          coin_id?: string | null
           created_at?: string
           featured?: boolean
+          give_url?: string | null
           kind: string
+          logo_url?: string | null
           name: string
+          page_url?: string | null
+          slug?: string | null
           source?: string
           synced_at?: string | null
+          website?: string | null
         }
         Update: {
           active?: boolean
           address?: string
           blocked?: boolean
           blurb?: string | null
+          category?: string | null
           city?: string | null
           code?: string | null
+          coin_id?: string | null
           created_at?: string
           featured?: boolean
+          give_url?: string | null
           kind?: string
+          logo_url?: string | null
           name?: string
+          page_url?: string | null
+          slug?: string | null
           source?: string
           synced_at?: string | null
+          website?: string | null
         }
         Relationships: []
       }
