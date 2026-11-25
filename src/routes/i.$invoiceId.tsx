@@ -355,6 +355,7 @@ function CheckoutPage() {
                     description={inv.description}
                     countdown={countdown}
                     availableOptions={availableOptions}
+                    onSelected={() => { void refetch(); }}
                   />
                 )}
 
@@ -471,7 +472,7 @@ function PayingFrame({
     setSwitching(option);
     try {
       await selectChain({ data: { id: inv.id, option } });
-      // Polling query refetches with the new chain/token/address/amount.
+      onRefresh();
     } catch (e) {
       alert(e instanceof Error ? e.message : "Could not switch option.");
     } finally {
@@ -797,6 +798,7 @@ function ChainPickerFrame({
   description,
   countdown,
   availableOptions,
+  onSelected,
 }: {
   invoiceId: string;
   fiatAmount: number;
@@ -804,6 +806,7 @@ function ChainPickerFrame({
   description: string | null;
   countdown: ReturnType<typeof useCountdown>;
   availableOptions: CheckoutPaymentOption[];
+  onSelected: () => void;
 }) {
   const selectChain = useServerFn(selectInvoiceChain);
   const [picking, setPicking] = useState<string | null>(null);
@@ -814,7 +817,7 @@ function ChainPickerFrame({
     setPicking(optionKey);
     try {
       await selectChain({ data: { id: invoiceId, option: optionKey } });
-      // Polling query will refetch and the page will switch to PayingFrame.
+      onSelected();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not select option.");
       setPicking(null);

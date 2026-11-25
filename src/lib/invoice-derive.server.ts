@@ -59,18 +59,43 @@ export async function deriveInvoiceAddress(
     };
   }
 
-  const { data: cfg } = await supabaseAdmin
-    .from("chain_configs")
-    .select("id, chain, xpub_or_address, xpub, next_address_index, enabled, stables")
-    .eq("store_id", storeId)
-    .eq("chain", chain)
-    .maybeSingle();
+  const net = getNetwork(chain);
+  if (!net) throw new Error("Unsupported chain.");
+
+  // Rate: stable = $1; otherwise look up the chain's native asset.
+  // Run config, rate, and (for EVM) store address-mode reads in parallel
+  // (at most 3 concurrent calls) to keep checkout QR generation snappy.
+  const baseSymbol = tokenSymbol
+    ? tokenSymbol
+    : chain === "base" ? "eth"
+    : chain === "tron" ? "trx"
+    : chain === "sol"  ? "sol"
+    : chain;
+
+  const [cfgRes, rate, evmMode] = await Promise.all([
+    supabaseAdmin
+      .from("chain_configs")
+      .select("id, chain, xpub_or_address, xpub, next_address_index, enabled, stables")
+      .eq("store_id", storeId)
+      .eq("chain", chain)
+      .maybeSingle(),
+    getUsdRate(baseSymbol).catch(() => 0),
+    net.kind === "evm"
+      ? supabaseAdmin
+          .from("stores")
+          .select("evm_address_rotation, evm_address_reuse")
+          .eq("id", storeId)
+          .maybeSingle()
+          .then((r) => ({
+            rotation: (r.data as { evm_address_rotation?: boolean } | null)?.evm_address_rotation !== false,
+            reuse: (r.data as { evm_address_reuse?: boolean } | null)?.evm_address_reuse !== false,
+          }))
+      : Promise.resolve({ rotation: false, reuse: false }),
+  ]);
+  const cfg = cfgRes.data;
   if (!cfg || !cfg.enabled) {
     throw new Error(`Chain '${chain}' is not configured for this store.`);
   }
-
-  const net = getNetwork(chain);
-  if (!net) throw new Error("Unsupported chain.");
 
   // Validate stable opt-in.
   if (tokenSymbol) {
@@ -84,14 +109,6 @@ export async function deriveInvoiceAddress(
   }
 
   // Rate first, so a failed price lookup never uses up an address number.
-  // Rate: stable = $1; otherwise look up the chain's native asset.
-  const baseSymbol = tokenSymbol
-    ? tokenSymbol
-    : chain === "base" ? "eth"
-    : chain === "tron" ? "trx"
-    : chain === "sol"  ? "sol"
-    : chain;
-  const rate = await getUsdRate(baseSymbol).catch(() => 0);
   if (!rate || rate <= 0) throw new Error("Could not fetch exchange rate.");
   const baseAmount = fiatAmount / rate;
 
@@ -115,7 +132,7 @@ export async function deriveInvoiceAddress(
   if (net.kind === "btc-like") {
     index = await claimIndex();
     address = deriveBtcLikeAddress(xpub, net, index);
-  } else if (net.kind === "evm" && !(await evmRotationEnabled(supabaseAdmin, storeId))) {
+  } else if (net.kind === "evm" && !evmMode.rotation) {
     // Rotation switched off (the default for new stores): every EVM invoice is
     // paid to the wallet's main address (#0) — the one the merchant's wallet
     // shows first, so funds are never hidden past a gap limit. Concurrent
@@ -131,7 +148,7 @@ export async function deriveInvoiceAddress(
     // reuse an idle address once no sale on it (on any EVM network) is open
     // and its last sale's late-payment hour is over; else derive a fresh one.
     // "Rotate and never reuse" stores always get a brand-new address.
-    const recycled = (await evmReuseEnabled(supabaseAdmin, storeId))
+    const recycled = evmMode.reuse
       ? await findRecyclableEvmAddress(supabaseAdmin, storeId, chain)
       : null;
     if (recycled) {
@@ -166,8 +183,21 @@ export async function deriveInvoiceAddress(
   const isSharedAddress =
     net.kind === "solana" || (net.kind === "tron" && xpub.startsWith("T")) || evmSharedAddress;
   let cryptoAmount: number;
+  let evmSharedAlreadyRegistered = false;
   if (evmSharedAddress) {
-    cryptoAmount = await applyEvmSharedTail(supabaseAdmin, address, tokenSymbol, baseAmount);
+    const [tailAmount, existingDerived] = await Promise.all([
+      applyEvmSharedTail(supabaseAdmin, address, tokenSymbol, baseAmount),
+      supabaseAdmin
+        .from("derived_addresses")
+        .select("address")
+        .eq("chain_config_id", cfg.id)
+        .eq("address_index", index)
+        .maybeSingle(),
+    ]);
+    cryptoAmount = tailAmount;
+    evmSharedAlreadyRegistered =
+      !!existingDerived.data &&
+      existingDerived.data.address.toLowerCase() === address.toLowerCase();
   } else if (isSharedAddress) {
     cryptoAmount = await applyAmountNonce(
       supabaseAdmin,
@@ -183,52 +213,60 @@ export async function deriveInvoiceAddress(
   // Bump address counter + log derivation. Skip for:
   //   - shared-address chains (Solana, Tron-static)
   //   - recycled EVM addresses (derived_addresses row already exists)
+  //   - already-registered single-address EVM (#0)
   const isStaticShared =
     net.kind === "solana" || (net.kind === "tron" && xpub.startsWith("T")) || evmSharedAddress;
-  if (evmSharedAddress) {
-    // No counter bump, but the shared address must still be registered so the
-    // watcher and Alchemy webhooks cover it.
-    await supabaseAdmin
-      .from("derived_addresses")
-      .upsert({
-        chain_config_id: cfg.id,
-        store_id: storeId,
-        address,
-        address_index: index,
-      }, { onConflict: "chain_config_id,address_index" });
-  }
-  if (!isStaticShared && !recycledEvmAddress) {
-    // The counter already moved in claim_address_index; only log the address.
-    const { error: upsertAddressError } = await supabaseAdmin
-      .from("derived_addresses")
-      .upsert({
-        chain_config_id: cfg.id,
-        store_id: storeId,
-        address,
-        address_index: index,
-      }, { onConflict: "chain_config_id,address_index" });
-    if (upsertAddressError) {
-      console.error("[invoice-derive] failed to register derived address:", upsertAddressError);
-    }
-  }
+  const needsDerivedUpsert =
+    (evmSharedAddress && !evmSharedAlreadyRegistered) ||
+    (!isStaticShared && !recycledEvmAddress);
+  // Only register brand-new EVM addresses with Alchemy webhooks; recycled and
+  // already-registered #0 addresses are already covered (and alchemy-sync cron
+  // reconciles every 5 minutes as a safety net).
+  const needsAlchemyRegister =
+    net.kind === "evm" &&
+    chain !== "zcu" &&
+    !recycledEvmAddress &&
+    !evmSharedAlreadyRegistered &&
+    !!process.env["ALCHEMY_AUTH_TOKEN"];
 
-  // For EVM addresses, register with Alchemy Address Activity webhooks so we
-  // get push notifications within ~1–3s of payment broadcast (instead of
-  // waiting for the next 10s cron tick). We AWAIT this (with a short
-  // timeout) instead of fire-and-forget — on Cloudflare Workers detached
-  // promises die when the request returns, so fire-and-forget silently
-  // dropped registrations. The cron watcher remains the safety net if this
-  // still fails. Skip if no auth token configured.
-  if (net.kind === "evm" && chain !== "zcu" && process.env.ALCHEMY_AUTH_TOKEN) {
-    try {
-      const { registerEvmAddressEverywhere } = await import("./alchemy-notify.server");
-      await Promise.race([
-        registerEvmAddressEverywhere(address),
-        new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000)),
-      ]);
-    } catch (e) {
-      console.error("[invoice-derive] EVM webhook registration failed:", e);
+  if (needsDerivedUpsert || needsAlchemyRegister) {
+    const tasks: PromiseLike<unknown>[] = [];
+    if (needsDerivedUpsert) {
+      tasks.push(
+        supabaseAdmin
+          .from("derived_addresses")
+          .upsert(
+            {
+              chain_config_id: cfg.id,
+              store_id: storeId,
+              address,
+              address_index: index,
+            },
+            { onConflict: "chain_config_id,address_index" },
+          )
+          .then(({ error: upsertAddressError }) => {
+            if (upsertAddressError) {
+              console.error("[invoice-derive] failed to register derived address:", upsertAddressError);
+            }
+          }),
+      );
     }
+    if (needsAlchemyRegister) {
+      tasks.push(
+        (async () => {
+          try {
+            const { registerEvmAddressEverywhere } = await import("./alchemy-notify.server");
+            await Promise.race([
+              registerEvmAddressEverywhere(address),
+              new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 2000)),
+            ]);
+          } catch (e) {
+            console.error("[invoice-derive] EVM webhook registration failed:", e);
+          }
+        })(),
+      );
+    }
+    await Promise.all(tasks);
   }
 
 
@@ -341,27 +379,23 @@ async function findRecyclableEvmAddress(
 ): Promise<{ address: string; address_index: number | null } | null> {
   const cutoffIso = new Date(Date.now() - RECYCLE_AFTER_OPEN_MS).toISOString();
 
-  // Candidate addresses: any prior invoice on this store+chain whose most
-  // recent activity is at least 1 hour old. Order oldest-first so we drain
-  // long-idle addresses before recently-used ones.
-  const { data: candidates } = await supabaseAdmin
-    .from("invoices")
-    .select("address, address_index, created_at")
-    .eq("store_id", storeId)
-    .eq("chain", chain)
-    .not("address", "is", null)
-    .gte("address_index", 1) // index 0 is never handed out
-    .lt("created_at", cutoffIso)
-    .order("created_at", { ascending: true })
-    .limit(100);
-
-  // Load the set of addresses currently derivable from the active xpub.
-  // If an xpub was swapped, prior invoices may carry addresses we no longer
-  // control — NEVER recycle those.
-  const { data: validRows } = await supabaseAdmin
-    .from("derived_addresses")
-    .select("address")
-    .eq("store_id", storeId);
+  // Load candidate prior invoices and currently-valid derived addresses in parallel.
+  const [{ data: candidates }, { data: validRows }] = await Promise.all([
+    supabaseAdmin
+      .from("invoices")
+      .select("address, address_index, created_at")
+      .eq("store_id", storeId)
+      .eq("chain", chain)
+      .not("address", "is", null)
+      .gte("address_index", 1) // index 0 is never handed out
+      .lt("created_at", cutoffIso)
+      .order("created_at", { ascending: true })
+      .limit(100),
+    supabaseAdmin
+      .from("derived_addresses")
+      .select("address")
+      .eq("store_id", storeId),
+  ]);
   const validAddresses = new Set(
     ((validRows ?? []) as Array<{ address: string }>).map((r) => r.address.toLowerCase()),
   );
@@ -383,34 +417,4 @@ async function findRecyclableEvmAddress(
     return null; // never recycle blind — derive a fresh address instead
   }
   return pickRecyclableAddress(list, siblings ?? [], validAddresses, Date.now());
-}
-
-
-
-
-
-/** Rotating stores: false = "rotate and never reuse" (stores.evm_address_reuse). */
-async function evmReuseEnabled(
-  admin: { from: (t: string) => any },
-  storeId: string,
-): Promise<boolean> {
-  const { data } = await admin.from("stores").select("evm_address_reuse").eq("id", storeId).maybeSingle();
-  return (data as { evm_address_reuse?: boolean } | null)?.evm_address_reuse !== false;
-}
-
-/**
- * Per-store switch: when off, EVM invoices all use the main address (#0)
- * instead of rotating through derived addresses. New stores start with it
- * off; stores created before the change keep rotating until switched.
- */
-async function evmRotationEnabled(
-  admin: { from: (t: string) => any },
-  storeId: string,
-): Promise<boolean> {
-  const { data } = await admin
-    .from("stores")
-    .select("evm_address_rotation")
-    .eq("id", storeId)
-    .maybeSingle();
-  return (data as { evm_address_rotation?: boolean } | null)?.evm_address_rotation !== false;
 }

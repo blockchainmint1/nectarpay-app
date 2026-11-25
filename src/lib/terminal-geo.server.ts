@@ -102,6 +102,7 @@ export async function touchTerminalSeen(
     last_seen_ip?: string | null;
     geoip_updated_at?: string | null;
   },
+  options?: { skipGeoIp?: boolean },
 ): Promise<void> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -117,7 +118,7 @@ export async function touchTerminalSeen(
         ? new Date(terminal.geoip_updated_at).getTime()
         : 0;
       const stale = now.getTime() - lastGeoAt > GEOIP_REFRESH_MS;
-      if (ip !== lastIp || stale) {
+      if (!options?.skipGeoIp && (ip !== lastIp || stale)) {
         const geo = await lookupGeo(ip);
         if (geo) {
           update.last_seen_lat = geo.lat;

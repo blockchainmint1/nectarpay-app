@@ -49,13 +49,49 @@ export const Route = createFileRoute("/api/public/v1/terminals/invoice")({
           const body = v.data;
           const fiatAmount = body.amount_cents / 100;
 
+          // Validate any pre-selected option up front so we can derive in
+          // parallel with the store lookup and insert the invoice in one step.
+          let preselectedChain: string | null = null;
+          let preselectedToken: string | null = null;
+          if (body.option) {
+            const [chainRaw, tokenRaw] = body.option.split(":");
+            const chain = (chainRaw ?? "").toLowerCase();
+            const tokenSymbol = tokenRaw ? tokenRaw.toUpperCase() : null;
+            if (!VALID_CHAINS.has(chain)) return json({ error: "Unsupported chain." }, 400);
+            if (tokenSymbol && !VALID_STABLES.has(tokenSymbol)) return json({ error: "Unsupported token." }, 400);
+            preselectedChain = chain;
+            preselectedToken = tokenSymbol;
+          }
+
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: store } = await supabaseAdmin
+          const storePromise = supabaseAdmin
             .from("stores")
             .select("id, fiat_currency, invoice_ttl_seconds, preferred_evm_chain")
             .eq("id", auth.terminal.store_id)
             .maybeSingle();
 
+          let initialDerived: Awaited<ReturnType<typeof import("@/lib/invoice-derive.server").deriveInvoiceAddress>> | null = null;
+          if (preselectedChain) {
+            try {
+              const { deriveInvoiceAddress } = await import("@/lib/invoice-derive.server");
+              const [storeRes, derived] = await Promise.all([
+                storePromise,
+                deriveInvoiceAddress(
+                  auth.terminal.store_id,
+                  preselectedChain as never,
+                  fiatAmount,
+                  preselectedToken,
+                  null,
+                ),
+              ]);
+              if (!storeRes.data) return json({ error: "Store not found." }, 404);
+              initialDerived = derived;
+            } catch (e) {
+              return json({ error: e instanceof Error ? e.message : "Could not derive address" }, 500);
+            }
+          }
+
+          const { data: store } = await storePromise;
           if (!store) return json({ error: "Store not found." }, 404);
 
           const ttl = body.expires_in_seconds ?? store.invoice_ttl_seconds ?? 900;
@@ -63,95 +99,93 @@ export const Route = createFileRoute("/api/public/v1/terminals/invoice")({
           const currency = body.currency || store.fiat_currency;
           const memoBits = [`terminal:${auth.terminal.id}`, body.memo || null].filter(Boolean) as string[];
 
-          const { data: inserted, error: insErr } = await supabaseAdmin
-            .from("invoices")
-            .insert({
-              store_id: store.id,
-              chain: null,
-              fiat_amount: fiatAmount,
-              fiat_currency: currency,
-              crypto_amount: null,
-              rate: null,
-              address: null,
-              derivation_index: null,
-              address_index: null,
-              status: "pending",
-              description: memoBits.join(" | "),
-              expires_at: expiresAt,
-            })
-            .select("id")
-            .single();
+          let inserted: { id: string } | null = null;
+          let insErr: { code?: string; message: string } | null = null;
+          let finalDerived = initialDerived;
+          if (preselectedChain && finalDerived) {
+            const { isOpenAmountCollision, OPEN_AMOUNT_ATTEMPTS } = await import("@/lib/open-amount-collision");
+            const { deriveInvoiceAddress } = await import("@/lib/invoice-derive.server");
+            for (let attempt = 0; attempt < OPEN_AMOUNT_ATTEMPTS; attempt++) {
+              if (attempt > 0) {
+                finalDerived = await deriveInvoiceAddress(
+                  store.id,
+                  preselectedChain as never,
+                  fiatAmount,
+                  preselectedToken,
+                  null,
+                );
+              }
+              const res = await supabaseAdmin
+                .from("invoices")
+                .insert({
+                  store_id: store.id,
+                  chain: preselectedChain as never,
+                  token_symbol: preselectedToken,
+                  fiat_amount: fiatAmount,
+                  fiat_currency: currency,
+                  crypto_amount: finalDerived.cryptoAmount,
+                  rate: finalDerived.rate,
+                  address: finalDerived.address,
+                  derivation_index: finalDerived.index,
+                  address_index: finalDerived.index,
+                  status: "pending",
+                  description: memoBits.join(" | "),
+                  expires_at: expiresAt,
+                })
+                .select("id")
+                .single();
+              inserted = res.data;
+              insErr = res.error;
+              if (!isOpenAmountCollision(insErr)) break;
+            }
+          } else {
+            const res = await supabaseAdmin
+              .from("invoices")
+              .insert({
+                store_id: store.id,
+                chain: null,
+                fiat_amount: fiatAmount,
+                fiat_currency: currency,
+                crypto_amount: null,
+                rate: null,
+                address: null,
+                derivation_index: null,
+                address_index: null,
+                status: "pending",
+                description: memoBits.join(" | "),
+                expires_at: expiresAt,
+              })
+              .select("id")
+              .single();
+            inserted = res.data;
+            insErr = res.error;
+          }
           if (insErr || !inserted) return json({ error: insErr?.message ?? "Insert failed." }, 500);
 
-          // If the cashier pre-selected a chain (or chain:STABLE), derive the
-          // address now so the QR is a direct pay URL instead of a checkout page.
-          let preselectedChain: string | null = null;
-          let preselectedToken: string | null = null;
-          if (body.option) {
-            const [chainRaw, tokenRaw] = body.option.split(":");
-            const chain = chainRaw.toLowerCase();
-            const tokenSymbol = tokenRaw ? tokenRaw.toUpperCase() : null;
-            if (!VALID_CHAINS.has(chain)) return json({ error: "Unsupported chain." }, 400);
-            if (tokenSymbol && !VALID_STABLES.has(tokenSymbol)) return json({ error: "Unsupported token." }, 400);
-
-            try {
-              const { deriveInvoiceAddress } = await import("@/lib/invoice-derive.server");
-              const { isOpenAmountCollision, OPEN_AMOUNT_ATTEMPTS } = await import("@/lib/open-amount-collision");
-              let updErr: { code?: string; message: string } | null = null;
-              for (let attempt = 0; attempt < OPEN_AMOUNT_ATTEMPTS; attempt++) {
-                const derived = await deriveInvoiceAddress(
-                  store.id,
-                  chain as never,
-                  fiatAmount,
-                  tokenSymbol,
-                  inserted.id,
-                );
-                ({ error: updErr } = await supabaseAdmin
-                  .from("invoices")
-                  .update({
-                    chain: chain as never,
-                    token_symbol: tokenSymbol,
-                    address: derived.address,
-                    crypto_amount: derived.cryptoAmount,
-                    rate: derived.rate,
-                    derivation_index: derived.index,
-                    address_index: derived.index,
-                  })
-                  .eq("id", inserted.id));
-                if (!isOpenAmountCollision(updErr)) break;
-              }
-              if (updErr) return json({ error: updErr.message }, 500);
-              preselectedChain = chain;
-              preselectedToken = tokenSymbol;
-            } catch (e) {
-              return json({ error: e instanceof Error ? e.message : "Could not derive address" }, 500);
-            }
-          }
-
-          // Touch last_seen_at + opportunistically refresh GeoIP; ignore errors.
-          {
-            const { touchTerminalSeen } = await import("@/lib/terminal-geo.server");
-            await touchTerminalSeen(request, auth.terminal as Parameters<typeof touchTerminalSeen>[1]);
-          }
-
           const origin = new URL(request.url).origin;
-          // Re-read derived fields so terminal can render a wallet QR directly.
-          const { data: full } = await supabaseAdmin
-            .from("invoices")
-            .select("address, crypto_amount")
-            .eq("id", inserted.id)
-            .maybeSingle();
 
-          // Mint an NFC tap-handoff nonce so the terminal app can write an
-          // NDEF tag for the HME Mobile wallet (or any compatible wallet).
-          // See src/lib/tap-handoff.server.ts for the URL scheme.
-          let tap: Awaited<ReturnType<typeof import("@/lib/tap-handoff.server").issueTapHandoff>> | null = null;
-          try {
-            const { issueTapHandoff } = await import("@/lib/tap-handoff.server");
-            tap = await issueTapHandoff(inserted.id, origin);
-          } catch (e) {
-            console.error("[terminal-invoice] tap handoff issue failed:", e);
-          }
+          // Mint tap-handoff nonce and update terminal last_seen_at in parallel.
+          // Skip external GeoIP lookup during sale creation (status polls handle it)
+          // so the QR code never stalls on third-party GeoIP APIs.
+          const [tap] = await Promise.all([
+            (async (): Promise<Awaited<ReturnType<typeof import("@/lib/tap-handoff.server").issueTapHandoff>> | null> => {
+              try {
+                const { issueTapHandoff } = await import("@/lib/tap-handoff.server");
+                return await issueTapHandoff(inserted.id, origin);
+              } catch (e) {
+                console.error("[terminal-invoice] tap handoff issue failed:", e);
+                return null;
+              }
+            })(),
+            (async () => {
+              const { touchTerminalSeen } = await import("@/lib/terminal-geo.server");
+              await touchTerminalSeen(
+                request,
+                auth.terminal as Parameters<typeof touchTerminalSeen>[1],
+                { skipGeoIp: true },
+              );
+            })(),
+          ]);
 
           return json({
             id: inserted.id,
@@ -161,8 +195,8 @@ export const Route = createFileRoute("/api/public/v1/terminals/invoice")({
             status: "pending",
             chain: preselectedChain,
             token_symbol: preselectedToken,
-            address: full?.address ?? null,
-            crypto_amount: full?.crypto_amount ?? null,
+            address: finalDerived?.address ?? null,
+            crypto_amount: finalDerived?.cryptoAmount ?? null,
             expires_at: expiresAt,
             preferred_evm_chain: (store as { preferred_evm_chain?: string }).preferred_evm_chain ?? "base",
             tap_url: tap?.tap_url ?? null,

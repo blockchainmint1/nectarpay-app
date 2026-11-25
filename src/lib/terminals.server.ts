@@ -25,7 +25,16 @@ export function sha256Hex(input: string): string {
 const MAX_SKEW_MS = 120_000;
 
 export type HmacVerifyResult =
-  | { ok: true; terminal: { id: string; store_id: string; label: string } }
+  | {
+      ok: true;
+      terminal: {
+        id: string;
+        store_id: string;
+        label: string;
+        last_seen_ip: string | null;
+        geoip_updated_at: string | null;
+      };
+    }
   | { ok: false; status: number; error: string };
 
 /**
@@ -102,5 +111,14 @@ export async function verifyTerminalSignature(
     return { ok: false, status: 401, error: "Bad signature." };
   }
 
-  return { ok: true, terminal: { id: row.id, store_id: row.store_id, label: row.label } };
+  return {
+    ok: true,
+    terminal: {
+      id: row.id,
+      store_id: row.store_id,
+      label: row.label,
+      last_seen_ip: typeof row.last_seen_ip === "string" ? row.last_seen_ip : null,
+      geoip_updated_at: typeof row.geoip_updated_at === "string" ? row.geoip_updated_at : null,
+    },
+  };
 }
