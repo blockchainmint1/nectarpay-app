@@ -1,6 +1,7 @@
 import { QrLookup } from "./qr-lookup";
 import { verifyStickerSignature, stickerResponseSignature } from "./sticker-partner";
-import { EGIVING_PROGRAM_ADDRESS } from "./egiving";
+import { EGIVING_DISCOUNT_PCT, EGIVING_PROGRAM_ADDRESS } from "./egiving";
+import { recordWalletProgress } from "./payment-progress.server";
 
 /**
  * Signed partner lookup for a scanned register/checkout QR. The QR only points
@@ -11,7 +12,7 @@ export async function handleQrLookup(request: Request) {
   const raw = await request.text();
   if (raw.length > 2048) return json({ error: "Request too large." }, 413);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: partners, error } = await supabaseAdmin.from("card_partners").select("id, secret, uses_legacy_secret, is_default, active");
+  const { data: partners, error } = await supabaseAdmin.from("card_partners").select("id, name, secret, uses_legacy_secret, is_default, active");
   if (error) return json({ error: "Partner authentication unavailable." }, 503);
   const pid = request.headers.get("x-hme-partner");
   const partner = (partners ?? []).find((p) => p.active && (pid ? p.id === pid : p.is_default));
@@ -40,18 +41,51 @@ export async function handleQrLookup(request: Request) {
     } else return signed({ request_id: input.request_id, error: "Several open sales use this address; scan the register's full code." }, 409);
   }
 
-  const { readPublicInvoice } = await import("./checkout.server");
-  const result = await readPublicInvoice({ id: invoiceId! });
-  if (!result.found || invoiceId === "demo") return signed({ request_id: input.request_id, error: "Sale not found." }, 404);
-  const inv = result.invoice;
-  const { data: storeRow } = await supabaseAdmin.from("invoices").select("store_id, stores(name, website, business_logo_url, url_slug)").eq("id", inv.id).maybeSingle();
-  const st = (storeRow?.stores ?? null) as { name: string; website: string | null; business_logo_url: string | null; url_slug: string | null } | null;
+  if (!invoiceId || invoiceId === "demo") return signed({ request_id: input.request_id, error: "Sale not found." }, 404);
+
+  // Direct single-query read (no live blockchain scan) so scanning a QR is instant.
+  const { data: inv, error: invErr } = await supabaseAdmin
+    .from("invoices")
+    .select("id, store_id, status, fiat_amount, fiat_currency, chain, token_symbol, crypto_amount, address, expires_at, stores(name, website, business_logo_url, url_slug, egiving_enabled)")
+    .eq("id", invoiceId)
+    .maybeSingle();
+  if (invErr) return signed({ request_id: input.request_id, error: "Lookup unavailable." }, 503);
+  if (!inv) return signed({ request_id: input.request_id, error: "Sale not found." }, 404);
+
+  // Authenticated partner wallet just scanned this open sale — mark "paying" immediately
+  // so the POS switches to live progress right away without waiting for a second request.
+  if (inv.status === "pending" || inv.status === "detected" || inv.status === "underpaid") {
+    await recordWalletProgress({
+      invoiceId: inv.id,
+      partnerId: partner.id,
+      partnerName: partner.name,
+      requestId: input.request_id,
+      event: "paying",
+    }).catch(() => {});
+  }
+
+  const st = (inv.stores ?? null) as { name: string; website: string | null; business_logo_url: string | null; url_slug: string | null; egiving_enabled: boolean | null } | null;
+  const fiatAmount = Number(inv.fiat_amount);
+  const egiving = st?.egiving_enabled
+    ? (() => {
+        const pct = EGIVING_DISCOUNT_PCT;
+        const minimum = Math.round(fiatAmount * (1 - pct / 100) * 100) / 100;
+        return {
+          accepted: true as const,
+          discountPct: pct,
+          merchantMinimumUsd: minimum,
+          discountUsd: Math.round((fiatAmount - minimum) * 100) / 100,
+          program_address: EGIVING_PROGRAM_ADDRESS,
+        };
+      })()
+    : { accepted: false as const };
+
   return signed({
     request_id: input.request_id, kind: "invoice", invoice_id: inv.id, status: inv.status,
-    fiat_amount: inv.fiatAmount, currency: inv.fiatCurrency, chain: inv.chain, token_symbol: inv.tokenSymbol,
-    crypto_amount: inv.cryptoAmount, address: inv.address, expires_at: inv.expiresAt,
-    merchant: st ? { id: storeRow!.store_id, name: st.name, website: st.website, logo_url: st.business_logo_url, slug: st.url_slug } : null,
-    egiving: "egiving" in result && result.egiving ? { ...result.egiving, program_address: result.egiving.accepted ? EGIVING_PROGRAM_ADDRESS : undefined } : { accepted: false },
+    fiat_amount: fiatAmount, currency: inv.fiat_currency, chain: inv.chain, token_symbol: inv.token_symbol,
+    crypto_amount: inv.crypto_amount == null ? null : Number(inv.crypto_amount), address: inv.address, expires_at: inv.expires_at,
+    merchant: st ? { id: inv.store_id, name: st.name, website: st.website, logo_url: st.business_logo_url, slug: st.url_slug } : null,
+    egiving,
     checkout_url: `https://app.nectar-pay.com/i/${inv.id}`,
   });
 }

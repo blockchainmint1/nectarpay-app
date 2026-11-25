@@ -79,7 +79,7 @@ export async function deriveInvoiceAddress(
       .eq("store_id", storeId)
       .eq("chain", chain)
       .maybeSingle(),
-    getUsdRate(baseSymbol).catch(() => 0),
+    tokenSymbol ? Promise.resolve(1) : getUsdRate(baseSymbol).catch(() => 0),
     net.kind === "evm"
       ? supabaseAdmin
           .from("stores")

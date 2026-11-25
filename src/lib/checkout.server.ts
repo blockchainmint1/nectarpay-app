@@ -4,6 +4,8 @@ import { EGIVING_DISCOUNT_PCT } from "@/lib/egiving";
 import type { CheckoutPaymentOption } from "./checkout.functions";
 const VALID_CHAINS = VALID_CHAIN_SET;
 const VALID_STABLES = new Set(["USDC", "USDT", "PYUSD", "DAI", "TSD"]);
+const HOT_SCAN_MIN_INTERVAL_MS = 5_000;
+const lastPublicScanByInvoice = new Map<string, number>();
 
 export async function readPublicInvoice(data: { id: string }) {
     // Synthetic demo invoice — powers the live SDK demo on /docs without DB seeding.
@@ -45,11 +47,15 @@ export async function readPublicInvoice(data: { id: string }) {
 
     let inv = initialInv;
     const { isBtcLikeChain } = await import("@/lib/chains/networks");
+    const now = Date.now();
+    const lastScan = lastPublicScanByInvoice.get(inv.id) ?? 0;
     if (
       inv.address &&
       isBtcLikeChain(inv.chain) &&
-      !["confirmed", "overpaid", "expired", "cancelled", "failed"].includes(inv.status)
+      !["confirmed", "overpaid", "expired", "cancelled", "failed"].includes(inv.status) &&
+      now - lastScan >= HOT_SCAN_MIN_INTERVAL_MS
     ) {
+      lastPublicScanByInvoice.set(inv.id, now);
       const { scanBtcLikeInvoiceNow } = await import("@/lib/watcher.functions");
       const changed = await scanBtcLikeInvoiceNow(inv.id).catch((e) => {
         console.error("instant invoice scan failed", e);

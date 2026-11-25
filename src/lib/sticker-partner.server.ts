@@ -67,5 +67,13 @@ export async function handleStickerPartner(request: Request, payment: boolean | 
   }
   const { data: invoice, error: invoiceError } = await supabaseAdmin.from("invoices").select("id, address, fiat_amount, crypto_amount, status, expires_at").eq("id", id).single();
   if (invoiceError || !invoice) return signed({ error: "Payment was started but could not be read. Do not send or automatically retry.", invoice_id: id }, 503);
+  const { recordWalletProgress } = await import("./payment-progress.server");
+  await recordWalletProgress({
+    invoiceId: invoice.id,
+    partnerId: partner.id,
+    partnerName: partner.name,
+    requestId: input.request_id,
+    event: "paying",
+  }).catch(() => {});
   return signed({ ...details, id: invoice.id, invoice_id: invoice.id, address: invoice.address, fiat_amount: invoice.fiat_amount, crypto_amount: invoice.crypto_amount, status: invoice.status, expires_at: invoice.expires_at, checkout_url: `https://app.nectar-pay.com/i/${invoice.id}`, egiving: { ...details.egiving, merchantMinimumUsd: store.egiving_enabled ? Number(invoice.fiat_amount) * (100 - EGIVING_DISCOUNT_PCT) / 100 : Number(invoice.fiat_amount) } });
 }
