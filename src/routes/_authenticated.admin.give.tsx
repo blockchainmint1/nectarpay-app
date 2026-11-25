@@ -3,14 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ChevronDown, CreditCard, HeartHandshake, Plus, Store, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, CreditCard, HeartHandshake, Plus, Store, Trash2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
-import { normalizeDomains } from "@/lib/card-partners";
+import { PARTNER_API_BASE, PARTNER_API_ENDPOINTS, formatPartnerSetupDetails, normalizeDomains } from "@/lib/card-partners";
 import { setCardPartnerSecret } from "@/lib/card-partners.functions";
 import { EGIVING_PROGRAM_ADDRESS } from "@/lib/egiving";
 import { INSTITUTION_CATEGORY_LABEL, type InstitutionCategory } from "@/lib/nectargive-institutions";
@@ -139,6 +139,7 @@ function WalletsSection() {
 }
 
 function WalletRow({ p, open, onToggle, onChange }: { p: Partner; open: boolean; onToggle: () => void; onChange: () => void }) {
+  const [name, setName] = useState(p.name);
   const [url, setUrl] = useState(p.pay_url);
   const [domains, setDomains] = useState(p.card_domains.join(", "));
   const [wallet, setWallet] = useState(p.wallet_address ?? "");
@@ -147,7 +148,7 @@ function WalletRow({ p, open, onToggle, onChange }: { p: Partner; open: boolean;
   const saveKey = useServerFn(setCardPartnerSecret);
   const hasKey = Boolean(p.secret_fingerprint) || p.uses_legacy_secret;
 
-  async function update(patch: Partial<Pick<Partner, "pay_url" | "card_domains" | "wallet_address" | "active" | "is_default">>) {
+  async function update(patch: Partial<Pick<Partner, "name" | "pay_url" | "card_domains" | "wallet_address" | "active" | "is_default">>) {
     if (patch.is_default) {
       const { error } = await supabase.from("card_partners").update({ is_default: false }).eq("is_default", true);
       if (error) return toast.error(error.message);
@@ -202,10 +203,27 @@ function WalletRow({ p, open, onToggle, onChange }: { p: Partner; open: boolean;
       </div>
       {open && (
         <div className="space-y-4 border-t border-border/60 bg-muted/20 px-4 py-4">
-          <p className="text-xs text-muted-foreground">
-            Key: {p.secret_fingerprint ? <>fingerprint <span className="font-mono">{p.secret_fingerprint}</span></> : p.uses_legacy_secret ? "using the original NFC payment key" : "not set"}
-          </p>
-          <div className="grid gap-3 md:grid-cols-[2fr_1.5fr_2fr_auto] md:items-end">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/70 bg-background/60 p-3">
+            <div className="min-w-0 space-y-1">
+              <div className="text-xs font-medium text-muted-foreground">Partner ID (send in <span className="font-mono text-foreground">X-HME-Partner</span> header)</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="break-all font-mono text-xs text-foreground">{p.id}</code>
+                <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => { void navigator.clipboard.writeText(p.id); toast.success("Partner ID copied."); }}>
+                  <Copy className="mr-1 h-3 w-3" />Copy ID
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Key: {p.secret_fingerprint ? <>fingerprint <span className="font-mono text-foreground">{p.secret_fingerprint}</span></> : p.uses_legacy_secret ? "using the original NFC payment key" : "not set"}
+                {!p.active && <span className="ml-2 text-warning">· Switched off (flip On above when ready)</span>}
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(formatPartnerSetupDetails(p)); toast.success("Setup details copied."); }}>
+              <Copy className="mr-1.5 h-3.5 w-3.5" />Copy setup details
+            </Button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-[1.2fr_2fr_1.3fr_1.7fr_auto] md:items-end">
+            <label className="space-y-1 text-xs text-muted-foreground">Wallet name
+              <Input value={name} onChange={(e) => setName(e.target.value)} /></label>
             <label className="space-y-1 text-xs text-muted-foreground">Payment address
               <Input value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono" /></label>
             <label className="space-y-1 text-xs text-muted-foreground">Card domains
@@ -213,9 +231,10 @@ function WalletRow({ p, open, onToggle, onChange }: { p: Partner; open: boolean;
             <label className="space-y-1 text-xs text-muted-foreground">TEXITcoin wallet (signs requests)
               <Input value={wallet} onChange={(e) => setWallet(e.target.value)} className="font-mono" /></label>
             <Button variant="outline" onClick={async () => {
+              if (!name.trim()) return toast.error("Enter a wallet name.");
               if (!/^https:\/\/\S+$/.test(url.trim())) return toast.error("Payment address must start with https://");
               if (wallet.trim() && !/^[A-Za-z0-9]{25,90}$/.test(wallet.trim())) return toast.error("Enter a valid TEXITcoin wallet address.");
-              void update({ pay_url: url.trim(), card_domains: normalizeDomains(domains), wallet_address: wallet.trim() || null });
+              void update({ name: name.trim(), pay_url: url.trim(), card_domains: normalizeDomains(domains), wallet_address: wallet.trim() || null });
             }}>Save</Button>
           </div>
           {shown && (
@@ -237,6 +256,23 @@ function WalletRow({ p, open, onToggle, onChange }: { p: Partner; open: boolean;
               <Input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} className="font-mono" /></label>
             <Button variant="outline" disabled={key.trim().length < 24} onClick={() => storeKey()}>Save key</Button>
           </div>
+          <details className="rounded-md border border-border/60 bg-background/40 px-3 py-2 text-xs text-muted-foreground">
+            <summary className="cursor-pointer font-medium text-foreground">Connection endpoints & signing headers</summary>
+            <div className="mt-2 space-y-2">
+              <p>
+                Sign every POST with <span className="font-mono text-foreground">X-HME-Partner</span> (<span className="font-mono text-foreground">{p.id}</span>),{" "}
+                <span className="font-mono text-foreground">X-HME-Timestamp</span> (Unix seconds), and{" "}
+                <span className="font-mono text-foreground">X-HME-Signature</span> (hex HMAC-SHA256 of <span className="font-mono text-foreground">timestamp.rawBody</span>).
+              </p>
+              <ul className="space-y-1 font-mono text-[11px] text-foreground">
+                {PARTNER_API_ENDPOINTS.map((e) => (
+                  <li key={e.path} className="break-all">
+                    <span className="font-sans text-muted-foreground">{e.label}:</span> {PARTNER_API_BASE}{e.path}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div>{!p.is_default && <Button size="sm" variant="outline" onClick={() => update({ is_default: true })}>Make default</Button>}</div>
             <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={p.is_default} onClick={() => void remove()}>

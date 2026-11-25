@@ -31,3 +31,31 @@ export function cardUrlFromTag(event: { parsed?: { format: string; uri?: string 
   const raw = event.records?.map((r) => r.raw ?? "").find((r) => /^https?:\/\//i.test(r));
   return raw ? raw.slice(0, 512) : null;
 }
+
+export const PARTNER_API_BASE = "https://app.nectar-pay.com";
+
+export const PARTNER_API_ENDPOINTS = [
+  { label: "QR lookup", path: "/api/public/v1/qr/lookup" },
+  { label: "Payment progress", path: "/api/public/v1/payments/progress" },
+  { label: "Sticker lookup / pay / paid", path: "/api/public/v1/stickers/{lookup,pay,paid}" },
+  { label: "POP rewards claim", path: "/api/public/v1/pop/claim" },
+] as const;
+
+/** Copy-ready handoff block for connecting a partner wallet (never includes the secret). */
+export function formatPartnerSetupDetails(p: { id: string; name: string; secret_fingerprint?: string | null }) {
+  const lines = [
+    `NectarPay Partner Wallet Setup — ${p.name}`,
+    `Partner ID (X-HME-Partner): ${p.id}`,
+    `Base URL: ${PARTNER_API_BASE}`,
+    ...(p.secret_fingerprint ? [`Key fingerprint: ${p.secret_fingerprint}`] : []),
+    "",
+    "Required request headers:",
+    `  X-HME-Partner: ${p.id}`,
+    "  X-HME-Timestamp: <unix seconds (10 digits)>",
+    "  X-HME-Signature: hex HMAC-SHA256(shared_key, `${timestamp}.${raw_body}`)",
+    "",
+    "Endpoints (POST):",
+    ...PARTNER_API_ENDPOINTS.map((e) => `  ${e.label}: ${PARTNER_API_BASE}${e.path}`),
+  ];
+  return lines.join("\n");
+}

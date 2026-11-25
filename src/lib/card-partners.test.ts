@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeDomains, pickCardPartner } from "./card-partners";
+import { formatPartnerSetupDetails, normalizeDomains, pickCardPartner } from "./card-partners";
 
 const partners = [
   { id: "cryptopop", card_domains: ["cryptopop.org"], is_default: true, active: true },
@@ -23,5 +23,20 @@ describe("card partner routing", () => {
   });
   it("cleans typed domains", () => {
     expect(normalizeDomains("https://CryptoPOP.org/x, hmewallet.com bad")).toEqual(["cryptopop.org", "hmewallet.com"]);
+  });
+
+  it("builds a copy-ready partner setup summary with partner ID and headers", () => {
+    const text = formatPartnerSetupDetails({
+      id: "1938b5ee-82aa-436c-918e-785b401d81d7",
+      name: "Nectar Give Wallet",
+      secret_fingerprint: "1b76b243",
+    });
+    expect(text).toContain("1938b5ee-82aa-436c-918e-785b401d81d7");
+    expect(text).toContain("X-HME-Partner: 1938b5ee-82aa-436c-918e-785b401d81d7");
+    expect(text).toContain("X-HME-Timestamp");
+    expect(text).toContain("X-HME-Signature");
+    expect(text).toContain("https://app.nectar-pay.com/api/public/v1/qr/lookup");
+    expect(text).toContain("https://app.nectar-pay.com/api/public/v1/payments/progress");
+    expect(text).toContain("Key fingerprint: 1b76b243");
   });
 });
