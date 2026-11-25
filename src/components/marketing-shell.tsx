@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LayoutDashboard, LogOut, Menu, UserRound } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LOCAL_BUILD_ID } from "@/lib/pos-build-id";
 
 /* ------------------------------------------------------------------ */
 /* Brand marks                                                          */
@@ -340,6 +341,10 @@ export function MarketingFooter() {
             <Link to="/api" className="hover:text-white" style={{ color: "var(--np-slate)" }}>
               API
             </Link>
+            {" · "}
+            <span title={`Web build ${LOCAL_BUILD_ID}`}>
+              BUILD {LOCAL_BUILD_ID.slice(-10)}
+            </span>
           </p>
 
         </div>
