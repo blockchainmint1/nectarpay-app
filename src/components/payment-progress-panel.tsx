@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Loader2, QrCode, RefreshCw } from "lucide-react";
-import { buildProgressView, type WalletProgressInfo } from "@/lib/payment-progress";
+import { buildProgressView, rotateLines, type WalletProgressInfo } from "@/lib/payment-progress";
 import { cn } from "@/lib/utils";
 
 export function PaymentProgressPanel({
@@ -24,6 +24,7 @@ export function PaymentProgressPanel({
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [lineIdx, setLineIdx] = useState(0);
+  const [lineOffset, setLineOffset] = useState(() => Math.floor(Math.random() * 997));
   const [refreshing, setRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -36,6 +37,7 @@ export function PaymentProgressPanel({
 
   useEffect(() => {
     setLineIdx(0);
+    setLineOffset(Math.floor(Math.random() * 997));
   }, [view.stage]);
 
   useEffect(() => {
@@ -47,7 +49,8 @@ export function PaymentProgressPanel({
   if (!view.active) return null;
 
   const isPos = variant === "pos";
-  const currentLine = view.lines[lineIdx % view.lines.length] ?? view.subheadline;
+  const rotatedLines = rotateLines(view.lines, lineOffset);
+  const currentLine = rotatedLines[lineIdx % rotatedLines.length] ?? view.subheadline;
   const confPct =
     view.stage === "detected" && confirmations != null && requiredConfs
       ? Math.min(100, (confirmations / requiredConfs) * 100)
@@ -109,7 +112,7 @@ export function PaymentProgressPanel({
           isPos ? "border-white/10 bg-black/25 text-white/95" : "border-border/60 bg-background/70 text-foreground",
         )}
       >
-        “{currentLine}”
+        {currentLine}
       </div>
 
       {confPct !== null && (

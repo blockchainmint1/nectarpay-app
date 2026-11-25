@@ -30,6 +30,7 @@
 - [x] Nine NFC safety tests passed (22 with SSO regression tests); simulated $1.23 checkout exercised tap, wrong PIN, retry, approval, polling, and sent without prematurely marking paid; no browser errors.
 - [ ] Verify shared NFC_PAY_SECRET against published CryptoPOP: read-only signed unknown-payment lookup returned 401 Bad signature; matching saved values and CryptoPOP publishing require confirmation.
 - [ ] Verify a real funded-card tap after both apps are published; requires a paired physical terminal/card and cardholder approval. CryptoPOP Telegram bot selection remains in its own project; NectarPay did not take over another bot.
+- [x] Make the POS/checkout waiting screen lively: 20+ rotating playful lines per stage (wallet paying, payment submitted, slow verifying, seen on chain), a random starting line each sale so no two sales read the same, and the quote marks removed from the displayed line; 294 tests passed and the served panel confirmed quote-free.
 
 ## Honest Money popup return
 - [x] Fix numeric popup=1 validation and restore the popup-to-main-window handoff when the browser removes the opener; real browser callback closes the popup and reports rejected diagnostic tickets in the parent; 13 tests passed.

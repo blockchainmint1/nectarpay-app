@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PaymentProgressRequest, buildProgressView, computeProgressUpdate, SLOW_VERIFY_MS } from "./payment-progress";
+import { PaymentProgressRequest, buildProgressView, computeProgressUpdate, rotateLines, SLOW_VERIFY_MS } from "./payment-progress";
 
 const reqId = "dc48a500-9a25-43de-a3c5-5e5d38360114";
 const invId = "8c9f3a20-1111-4b22-9c33-1234567890ab";
@@ -104,5 +104,46 @@ describe("progress view copy and slow-verification transition", () => {
     expect(slow.stage).toBe("slow");
     expect(slow.headline).toBe("Still verifying this payment");
     expect(slow.txid).toBe(txcTxid);
+  });
+});
+
+describe("waiting-message rotation", () => {
+  it("shows a long pool for every stage so a slow sale never loops the same joke", () => {
+    const paying = buildProgressView({
+      invoiceStatus: "pending",
+      walletProgress: { event: "paying", eventAt: nowIso, partnerName: "CryptoPOP", txid: null, submittedAt: null },
+    });
+    const submitted = buildProgressView({
+      invoiceStatus: "pending",
+      walletProgress: { event: "payment_submitted", eventAt: nowIso, partnerName: "CryptoPOP", txid: txcTxid, submittedAt: nowIso },
+      nowMs: new Date(nowIso).getTime() + 5_000,
+    });
+    const slow = buildProgressView({
+      invoiceStatus: "pending",
+      walletProgress: { event: "payment_submitted", eventAt: nowIso, partnerName: "CryptoPOP", txid: txcTxid, submittedAt: nowIso },
+      nowMs: new Date(nowIso).getTime() + SLOW_VERIFY_MS + 1_000,
+    });
+    const detected = buildProgressView({
+      invoiceStatus: "detected",
+      walletProgress: { event: "payment_submitted", eventAt: nowIso, partnerName: null, txid: txcTxid, submittedAt: nowIso },
+    });
+
+    for (const view of [paying, submitted, slow, detected]) {
+      expect(view.lines.length).toBeGreaterThanOrEqual(20);
+      expect(new Set(view.lines).size).toBe(view.lines.length);
+    }
+  });
+
+  it("rotates the pool without dropping or repeating a line within a full cycle", () => {
+    const pool = ["a", "b", "c", "d"];
+    expect(rotateLines(pool, 0)).toEqual(["a", "b", "c", "d"]);
+    expect(rotateLines(pool, 2)).toEqual(["c", "d", "a", "b"]);
+    expect(rotateLines(pool, 6)).toEqual(["c", "d", "a", "b"]);
+    expect(rotateLines(pool, -1)).toEqual(["d", "a", "b", "c"]);
+    expect(rotateLines([], 5)).toEqual([]);
+
+    const rotated = rotateLines(pool, 3);
+    const seen = Array.from({ length: pool.length }, (_, i) => rotated[i % rotated.length]);
+    expect(new Set(seen).size).toBe(pool.length);
   });
 });
