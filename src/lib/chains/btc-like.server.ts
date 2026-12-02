@@ -94,7 +94,11 @@ export async function getAddressTxHistory(
   const get = async (url: string): Promise<EsploraTx[]> => {
     for (let attempt = 0; attempt < 4; attempt++) {
       const res = await fetch(url);
-      if (res.ok) return (await res.json()) as EsploraTx[];
+      if (res.ok) {
+        const ct = res.headers.get("content-type") ?? "";
+        if (ct && !ct.includes("json")) throw new Error(`${url} → non-JSON (${ct})`);
+        return (await res.json()) as EsploraTx[];
+      }
       if (res.status !== 429 && res.status < 500) throw new Error(`${url} → ${res.status}`);
       await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
     }

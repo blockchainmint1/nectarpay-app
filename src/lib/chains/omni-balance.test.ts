@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { EsploraTx } from "./btc-like.server";
-import { omniBalanceFromTxs } from "./omni.server";
+import { omniBalanceFromTxs, parseOmniTokensResponse } from "./omni.server";
 import { balancePages, firstBalanceIndex } from "../balance-pages";
 
 const ME = "TmeAddress";
@@ -54,6 +54,20 @@ describe("TSD wallet balance", () => {
   it("ignores tokens other than TSD", () => {
     const txs = [tx("a", [{ addr: PAYER, value: 50000 }], ME, 400, 7)];
     expect(omniBalanceFromTxs(txs, ME, 39, 8)).toBe(0);
+  });
+
+  it("reads authoritative TSD balances from the /tokens endpoint response", () => {
+    const parsed = parseOmniTokensResponse({
+      synced: true,
+      tokens: [
+        { property_id: 39, name: "Texas Stable Dollar", balance: "5125.28006582" },
+        { property_id: 7, name: "Other", balance: "0" },
+      ],
+    });
+    expect(parsed?.get(39)).toBe(5125.28006582);
+    expect(parsed?.has(7)).toBe(false);
+    expect(parseOmniTokensResponse({ synced: false, tokens: [] })).toBeNull();
+    expect(parseOmniTokensResponse(null)).toBeNull();
   });
 });
 

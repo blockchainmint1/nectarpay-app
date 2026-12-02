@@ -202,3 +202,53 @@ export function omniBalanceFromTxs(
   const bal = credits - debits;
   return bal > 0 ? Number(bal.toFixed(decimals)) : 0;
 }
+
+/**
+ * Parse the JSON body of `GET /api/v1/address/:address/tokens` (supported by
+ * api.mempool.texitcoin.org). Returns `propertyId -> balance` or `null` if the
+ * response is missing, malformed, or not synced.
+ */
+export function parseOmniTokensResponse(json: unknown): Map<number, number> | null {
+  if (!json || typeof json !== "object") return null;
+  const obj = json as { synced?: unknown; tokens?: unknown };
+  if (obj.synced === false || !Array.isArray(obj.tokens)) return null;
+  const out = new Map<number, number>();
+  for (const t of obj.tokens) {
+    if (!t || typeof t !== "object") continue;
+    const rec = t as { property_id?: unknown; balance?: unknown };
+    const pid = Number(rec.property_id);
+    const bal = Number(rec.balance);
+    if (Number.isInteger(pid) && Number.isFinite(bal) && bal > 0) {
+      out.set(pid, bal);
+    }
+  }
+  return out;
+}
+
+/**
+ * Read authoritative Omni token balances for `address` from the Esplora host's
+ * `/v1/address/:address/tokens` endpoint when available. Returns `null` when
+ * unsupported or unavailable so callers can fall back to history replay.
+ */
+export async function fetchOmniTokenBalances(
+  net: BtcLikeNetwork,
+  address: string,
+): Promise<Map<number, number> | null> {
+  if (!net.esploraBase) return null;
+  const url = `${net.esploraBase}/v1/address/${encodeURIComponent(address)}/tokens`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const ct = res.headers.get("content-type") ?? "";
+        if (ct && !ct.includes("json")) return null;
+        return parseOmniTokensResponse(await res.json());
+      }
+      if (res.status !== 429 && res.status < 500) return null;
+    } catch {
+      if (attempt === 2) return null;
+    }
+    await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+  }
+  return null;
+}

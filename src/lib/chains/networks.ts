@@ -121,7 +121,7 @@ export const TXC_NETWORK: BtcLikeNetwork = {
   kind: "btc-like",
   symbol: "txc",
   name: "TEXITcoin",
-  esploraBase: "https://mempool.texitcoin.org/api",
+  esploraBase: "https://api.mempool.texitcoin.org/api",
   explorerTx: (t) => `https://mempool.texitcoin.org/tx/${t}`,
   explorerAddr: (a) => `https://mempool.texitcoin.org/address/${a}`,
   pubKeyHash: 0x42,

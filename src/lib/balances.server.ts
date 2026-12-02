@@ -170,14 +170,22 @@ export async function getAddressBalance(
       row.native = b.confirmed / 10 ** net.decimals;
       row.nativePending = b.unconfirmed / 10 ** net.decimals;
       // Omni tokens (TSD on TEXITcoin) don't show in the native balance; they
-      // have to be rebuilt from the address history.
+      // come from the indexer's /tokens endpoint, falling back to history replay.
       if (net.omniStables?.length) {
-        const { getAddressTxHistory } = await import("./chains/btc-like.server");
-        const { omniBalanceFromTxs } = await import("./chains/omni.server");
-        const txs = await getAddressTxHistory(net, address);
-        for (const t of net.omniStables) {
-          const amount = omniBalanceFromTxs(txs, address, t.propertyId, t.decimals);
-          if (amount > 0) row.tokens.push({ symbol: t.symbol, amount });
+        const { fetchOmniTokenBalances, omniBalanceFromTxs } = await import("./chains/omni.server");
+        const direct = await fetchOmniTokenBalances(net, address);
+        if (direct) {
+          for (const t of net.omniStables) {
+            const amount = direct.get(t.propertyId) ?? 0;
+            if (amount > 0) row.tokens.push({ symbol: t.symbol, amount });
+          }
+        } else {
+          const { getAddressTxHistory } = await import("./chains/btc-like.server");
+          const txs = await getAddressTxHistory(net, address);
+          for (const t of net.omniStables) {
+            const amount = omniBalanceFromTxs(txs, address, t.propertyId, t.decimals);
+            if (amount > 0) row.tokens.push({ symbol: t.symbol, amount });
+          }
         }
       }
     } else if (net.kind === "evm") {
