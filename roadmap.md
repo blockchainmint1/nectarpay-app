@@ -1,6 +1,8 @@
 # Roadmap
 
 ## Approved audit protections (Dec 2)
+- [x] Review the Dec 4 re-audit and full audit report: both donation-feed gaps are valid; commit bfcd4d2 was published afterward (live build 1796250703610), so the old-endpoint deployment warning is resolved. No merchant callback has run since publish, so production DNS resolver access remains unverified.
+- [ ] Awaiting Bobby's choice: add compulsory new-recipient alerts plus rolling removal review, and decide whether brand-new recipients should also wait four hours before becoming active.
 - [x] Make donation snapshots atomic and replay-safe, preserve blocks, hold replacement addresses for 4 hours with compulsory alerts, and review list-wide removals.
 - [x] Safely release abandoned sticker holds without cancelling payment tracking; prefer trusted visitor headers.
 - [x] Validate webhook DNS answers and refuse redirects before sharing sale data.
