@@ -4,6 +4,7 @@
 // every attempt, and schedules retries (src/lib/webhook-retry.ts).
 import type { WebhookEvent } from "./webhooks.server";
 import { WEBHOOK_LEASE_MS, isDeliveredStatus, sortWebhookRows, webhookRetryDelayMs } from "./webhook-retry";
+import { isPublicWebhookUrl } from "./safe-url";
 
 type Row = {
   id: string;
@@ -48,6 +49,12 @@ async function sendRow(row: Row): Promise<{ ok: boolean; status: number | null; 
       .update({ next_retry_at: null, response_body: "Store no longer has a callback link; not sent." })
       .eq("id", row.id);
     return { ok: false, status: null, error: "no webhook configured" };
+  }
+  if (!isPublicWebhookUrl(store.webhook_url)) {
+    await db.from("webhook_deliveries")
+      .update({ next_retry_at: null, response_body: "Blocked non-public callback link; not sent." })
+      .eq("id", row.id);
+    return { ok: false, status: null, error: "blocked non-public webhook url" };
   }
 
   const event = row.payload;

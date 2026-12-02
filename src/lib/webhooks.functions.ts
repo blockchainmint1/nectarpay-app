@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertStoreSecretAccess } from "@/lib/store-secret-access.functions";
+import { safePublicWebhookUrl } from "@/lib/safe-url";
 
 function randomSecret(bytes = 32): string {
   const arr = new Uint8Array(bytes);
@@ -56,15 +57,19 @@ export const setWebhookUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertOwnsStore(context.supabase, data.storeId);
     const trimmed = (data.url ?? "").trim();
-    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
-      throw new Error("Webhook URL must start with http:// or https://");
+    let cleanUrl: string | null = null;
+    if (trimmed) {
+      cleanUrl = safePublicWebhookUrl(trimmed);
+      if (!cleanUrl) {
+        throw new Error("Webhook URL must be a public http:// or https:// web address.");
+      }
     }
     const { error } = await context.supabase
       .from("stores")
-      .update({ webhook_url: trimmed || null })
+      .update({ webhook_url: cleanUrl })
       .eq("id", data.storeId);
     if (error) throw new Error(error.message);
-    return { ok: true, webhook_url: trimmed || null };
+    return { ok: true, webhook_url: cleanUrl };
   });
 
 export const rotateWebhookSecret = createServerFn({ method: "POST" })
@@ -72,6 +77,12 @@ export const rotateWebhookSecret = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ storeId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertOwnsStore(context.supabase, data.storeId);
+    const { data: mfaOk, error: mfaErr } = (await context.supabase.rpc("mfa_ok", {})) as {
+      data: unknown;
+      error: { message: string } | null;
+    };
+    if (mfaErr) throw new Error(mfaErr.message);
+    if (!mfaOk) throw new Error("Complete two-step verification before rotating the webhook secret.");
     const secret = `whsec_${randomSecret(40)}`;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // RPC records the caller as the actor so the security alert names them.

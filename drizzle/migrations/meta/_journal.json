@@ -428,6 +428,13 @@
       "when": 1795627844108,
       "tag": "0060_nectargive_institution_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796239492766,
+      "tag": "0061_card_partners_mfa_and_security_events",
+      "breakpoints": true
     }
   ]
 }

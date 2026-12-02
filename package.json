@@ -140,13 +140,16 @@
   "pnpm": {
     "overrides": {
       "entities": "4.5.0",
-      "seroval": "1.6.12"
+      "seroval": "1.6.12",
+      "ws": ">=8.23.0"
     }
   },
   "overrides": {
-    "seroval": "1.6.12"
+    "seroval": "1.6.12",
+    "ws": ">=8.23.0"
   },
   "resolutions": {
-    "seroval": "1.6.12"
+    "seroval": "1.6.12",
+    "ws": ">=8.23.0"
   }
 }

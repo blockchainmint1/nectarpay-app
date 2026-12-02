@@ -9,7 +9,8 @@ export type SecurityEventKind =
   | "terminal_paired"
   | "code_lockout"
   | "payout_address_changed"
-  | "payout_address_cancelled";
+  | "payout_address_cancelled"
+  | "card_partner_changed";
 
 export interface SecurityEventRow {
   kind: string;
@@ -88,6 +89,24 @@ export function describeSecurityEvent(
         subject: `Tap-to-pay payout address change cancelled on ${store}`,
         lines: [`Cancelled by: ${who}`, when, "", "The current payout address stays."],
       };
+    case "card_partner_changed": {
+      const action = s(d.action) ?? "updated";
+      const partner = s(d.name) ?? s(d.partner_id) ?? "a wallet partner";
+      const fp = s(d.fingerprint);
+      return {
+        subject: `⚠️ Wallet partner ${action}: ${partner}`,
+        lines: [
+          `Partner: ${partner}`,
+          `Changed by: ${who}`,
+          d.secret_changed
+            ? `Signing key was replaced${fp ? ` (fingerprint ${fp})` : ""}.`
+            : "Signing key was not changed.",
+          when,
+          "",
+          "If this wasn't expected, check Admin → Give right away.",
+        ],
+      };
+    }
     default:
       return { subject: `Security event on ${store}`, lines: [`Type: ${e.kind}`, `By: ${who}`, when] };
   }
@@ -95,5 +114,5 @@ export function describeSecurityEvent(
 
 /** Store owners hear about their own store's events; admins hear about everything. */
 export function ownerShouldHear(kind: string): boolean {
-  return kind !== "admin_granted";
+  return kind !== "admin_granted" && kind !== "card_partner_changed";
 }
