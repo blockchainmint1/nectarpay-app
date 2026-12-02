@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { normalizeCoinId } from "./fast-enroll";
+import { clientIpFromHeaders, normalizeCoinId } from "./fast-enroll";
 
 const Code = z.object({ code: z.string().regex(/^[0-9A-Za-z]{6}$/) });
 // Sticker codes: a case-sensitive 6-char coin ID, or a store web code (slug).
@@ -26,11 +27,16 @@ export const startStickerPayment = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const m = await resolve(data.code);
     if (!m) throw new Error("This sticker is not accepting payments yet.");
-    const amount = Math.round(data.amount * 100) / 100;
+    const amount = data.amount;
+    if (Math.round(amount * 100) / 100 !== amount) throw new Error("Amount must be a positive amount in whole cents.");
+    const subject = `browser:${clientIpFromHeaders((name) => getRequestHeader(name) ?? null) ?? "unknown"}`;
     if (m.kind === "coin") {
       const { createStickerPayment } = await import("./sticker-start.server");
-      return createStickerPayment(m.code, amount);
+      return createStickerPayment(m.code, amount, subject);
     }
+    const { checkStickerStartRate } = await import("./sticker-start-rate.server");
+    await checkStickerStartRate(subject);
+    await checkStickerStartRate(subject, m.code);
     const { createStoreStickerPayment } = await import("./store-sticker.server");
     return createStoreStickerPayment(m.code, amount);
   });

@@ -10,7 +10,8 @@ export type SecurityEventKind =
   | "code_lockout"
   | "payout_address_changed"
   | "payout_address_cancelled"
-  | "card_partner_changed";
+  | "card_partner_changed"
+  | "fast_start_review";
 
 export interface SecurityEventRow {
   kind: string;
@@ -29,6 +30,11 @@ export function describeSecurityEvent(
   const d = e.detail ?? {};
   const when = `When: ${new Date(e.created_at).toUTCString()}`;
   switch (e.kind as SecurityEventKind) {
+    case "fast_start_review":
+      return {
+        subject: "Fast Start enrollment reviewed",
+        lines: [`Action: ${s(d.action) ?? "review"}`, `Coin: ${s(d.coin_id) ?? "unknown"}`, `Changed by: ${who}`, when],
+      };
     case "webhook_changed":
       return {
         subject: `⚠️ Payment callback settings changed on ${store}`,
@@ -114,5 +120,5 @@ export function describeSecurityEvent(
 
 /** Store owners hear about their own store's events; admins hear about everything. */
 export function ownerShouldHear(kind: string): boolean {
-  return kind !== "admin_granted" && kind !== "card_partner_changed";
+  return kind !== "admin_granted" && kind !== "card_partner_changed" && kind !== "fast_start_review";
 }

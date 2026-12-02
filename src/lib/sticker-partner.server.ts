@@ -1,5 +1,7 @@
 import { StickerLookup, StickerPayment, StickerPaid, verifyStickerSignature, stickerResponseSignature } from "./sticker-partner";
 import { EGIVING_DISCOUNT_PCT, EGIVING_PROGRAM_ADDRESS } from "./egiving";
+import { clientIpFromHeaders } from "./fast-enroll";
+import { StickerStartLimited } from "./sticker-start-rate.server";
 
 export async function handleStickerPartner(request: Request, payment: boolean | "paid") {
   const json = (body: unknown, status: number) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -60,8 +62,12 @@ export async function handleStickerPartner(request: Request, payment: boolean | 
   if (!payment || input.amount === undefined) return signed({ ...details, requires_invoice: true, valid_until: new Date(Date.now() + 300_000).toISOString() });
   const { createStickerPayment } = await import("./sticker-start.server");
   let id: string;
-  try { const result = await createStickerPayment(input.code, input.amount); id = result.id; }
+  try {
+    const visitor = clientIpFromHeaders((name) => request.headers.get(name)) ?? "unknown";
+    const result = await createStickerPayment(input.code, input.amount, `partner:${partner.id}:${visitor}`); id = result.id;
+  }
   catch (error) {
+    if (error instanceof StickerStartLimited) return signed({ error: error.message, request_id: input.request_id, retry_after_seconds: 600 }, 429);
     const busy = error instanceof Error && error.message.includes("Another shopper");
     return signed({ error: busy ? "Another shopper is paying. Please try again shortly." : "Could not start payment. Do not send; check the payment page before retrying." }, busy ? 409 : 503);
   }

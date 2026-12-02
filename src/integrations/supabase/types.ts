@@ -884,6 +884,8 @@ export type Database = {
           contact_name: string
           country: string | null
           created_at: string
+          directory_approved_at: string | null
+          directory_approved_by: string | null
           directory_opt_in: boolean
           egiving_opt_in: boolean
           email: string
@@ -893,6 +895,8 @@ export type Database = {
           phone: string | null
           postal_code: string | null
           region: string | null
+          released_at: string | null
+          released_by: string | null
           signature_path: string | null
           signed_at: string | null
           status: string
@@ -915,6 +919,8 @@ export type Database = {
           contact_name: string
           country?: string | null
           created_at?: string
+          directory_approved_at?: string | null
+          directory_approved_by?: string | null
           directory_opt_in?: boolean
           egiving_opt_in?: boolean
           email: string
@@ -924,6 +930,8 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           region?: string | null
+          released_at?: string | null
+          released_by?: string | null
           signature_path?: string | null
           signed_at?: string | null
           status?: string
@@ -945,6 +953,8 @@ export type Database = {
           contact_name?: string
           country?: string | null
           created_at?: string
+          directory_approved_at?: string | null
+          directory_approved_by?: string | null
           directory_opt_in?: boolean
           egiving_opt_in?: boolean
           email?: string
@@ -954,6 +964,8 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           region?: string | null
+          released_at?: string | null
+          released_by?: string | null
           signature_path?: string | null
           signed_at?: string | null
           status?: string
@@ -3597,6 +3609,10 @@ export type Database = {
       }
       purge_expired_wallet_challenges: {
         Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      review_fast_enrollment: {
+        Args: { _action: string; _actor: string; _id: string; _manager: string }
         Returns: undefined
       }
       rotate_store_webhook_secret: {

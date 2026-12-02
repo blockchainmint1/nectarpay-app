@@ -26,5 +26,6 @@ describe("risky-change alerts", () => {
     expect(ownerShouldHear("webhook_changed")).toBe(true);
     expect(ownerShouldHear("admin_granted")).toBe(false);
     expect(ownerShouldHear("card_partner_changed")).toBe(false);
+    expect(ownerShouldHear("fast_start_review")).toBe(false);
   });
 });

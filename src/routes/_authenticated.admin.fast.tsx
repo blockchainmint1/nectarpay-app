@@ -12,7 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { SortHeader } from "@/components/admin/sort-header";
 import { sortRows, toggleSort, type SortState } from "@/lib/table-sort";
-import { activateFastEnrollment, fastEnrollmentSignature, listFastEnrollments } from "@/lib/fast-enroll.functions";
+import { activateFastEnrollment, fastEnrollmentSignature, listFastEnrollments, reviewFastEnrollment } from "@/lib/fast-enroll.functions";
+import { directoryReviewState } from "@/lib/sticker-start-policy";
 import { FastStickerPrinter } from "@/components/admin/fast-sticker-printer";
 
 type Enrollment = NonNullable<Awaited<ReturnType<typeof listFastEnrollments>>>[number];
@@ -45,6 +46,7 @@ function AdminFast() {
   const fn = useServerFn(listFastEnrollments);
   const activate = useServerFn(activateFastEnrollment);
   const showSignature = useServerFn(fastEnrollmentSignature);
+  const review = useServerFn(reviewFastEnrollment);
   const [busy, setBusy] = useState<string | null>(null);
   const [sticker, setSticker] = useState<{ code: string; name: string; qr: string } | null>(null);
   const q = useQuery({ queryKey: ["admin", "fast-enrollments"], queryFn: () => fn() });
@@ -72,6 +74,17 @@ function AdminFast() {
   async function showSticker(r: Enrollment) {
     try { const qr = await qrToDataURL(`https://app.nectar-pay.com${stickerPath(r.coin_id)}`, { width: 640, margin: 3, errorCorrectionLevel: "M" }); setSticker({ code: r.coin_id, name: r.business_name, qr }); }
     catch { toast.error("Could not create sticker."); }
+  }
+
+  async function reviewEnrollment(r: Enrollment, action: "approve_directory" | "release") {
+    if (action === "release" && !window.confirm(`Release ${r.coin_id} for a fresh enrollment? This closes the unused starter store, disables its alerts, and keeps the old agreement. Stores with sales, devices, keys or merchant ownership cannot be released.`)) return;
+    setBusy(r.id);
+    try {
+      await review({ data: { id: r.id, action } });
+      toast.success(action === "release" ? "Coin released for fresh enrollment" : "Directory listing approved");
+      await q.refetch();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Review could not be saved."); }
+    finally { setBusy(null); }
   }
 
   async function loadSignature(r: Enrollment) {
@@ -146,11 +159,11 @@ function AdminFast() {
                       </td>
                       <td className="px-3 py-2">
                         <Badge variant={storeIsLive(r) ? "outline" : "destructive"}>
-                          {storeIsLive(r) ? "live" : "needs attention"}
+                          {r.released_at ? "released" : storeIsLive(r) ? "live" : "needs attention"}
                         </Badge>
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
-                      <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); void showSticker(r); }}><Printer className="mr-2 h-4 w-4" />Print stickers</Button></td>
+                      <td className="px-3 py-2 text-right">{!r.released_at && <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); void showSticker(r); }}><Printer className="mr-2 h-4 w-4" />Print stickers</Button>}</td>
                     </tr>
                     {isOpen && (
                       <tr key={`${r.id}-detail`} className="bg-muted/30">
@@ -170,6 +183,7 @@ function AdminFast() {
                             <Detail label="Submitted from" value={r.ip} mono />
                             <Detail label="Welcome email" value={r.welcome_sent_at ? `Sent ${new Date(r.welcome_sent_at).toLocaleString()}` : r.welcome_error ? `Failed: ${r.welcome_error}` : r.status === "activated" ? "Not sent" : null} />
                             <Detail label="Signed" value={r.signed_at ? new Date(r.signed_at).toLocaleString() : null} />
+                            <Detail label="Directory listing" value={directoryReviewState(r)} />
                           </dl>
                           <p className="mt-3 text-xs text-muted-foreground">
                             {consentSummary(r.consent_record, r.directory_opt_in) ?? "No agreement record saved for this submission."}
@@ -196,14 +210,16 @@ function AdminFast() {
                             )}
                           </div>
                           <div className="mt-4 flex flex-wrap items-center gap-3">
-                            {(!storeIsLive(r) || welcomeEmailOutstanding(r)) && (
+                            {!r.released_at && (!storeIsLive(r) || welcomeEmailOutstanding(r)) && (
                               <Button disabled={busy === r.id} onClick={() => retry(r)}>
                                 <CheckCircle2 className="mr-2 h-4 w-4" />
                                 {busy === r.id ? "Finishing setup…" : storeIsLive(r) ? "Resend welcome kit" : "Finish setup"}
                               </Button>
                             )}
-                            <Button variant="outline" onClick={() => showSticker(r)}><Printer className="mr-2 h-4 w-4" />Sticker</Button>
+                            {!r.released_at && <Button variant="outline" onClick={() => showSticker(r)}><Printer className="mr-2 h-4 w-4" />Sticker</Button>}
                             {storeIsLive(r) && <a className="text-primary underline" href={stickerPath(r.coin_id)} target="_blank" rel="noreferrer">Open payment page</a>}
+                            {!r.released_at && storeIsLive(r) && r.directory_opt_in && !r.directory_approved_at && <Button disabled={busy === r.id} onClick={() => reviewEnrollment(r, "approve_directory")}><CheckCircle2 className="mr-2 h-4 w-4" />Approve directory listing</Button>}
+                            {!r.released_at && <Button variant="destructive" disabled={busy === r.id} onClick={() => reviewEnrollment(r, "release")}>Release for fresh signup</Button>}
                           </div>
                         </td>
                       </tr>

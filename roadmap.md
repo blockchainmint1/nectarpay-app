@@ -1,5 +1,12 @@
 # Roadmap
 
+## Fast Start audit follow-up (Dec 2)
+- [x] Protect public sticker starts with existing visitor counters and a cheap busy check; preserve 15-minute checkout safety. Busy requests do not spend the shared merchant budget; 14 new tests passed.
+- [x] Require admin approval for new Fast Start directory listings without delaying payments or changing existing listings; database trigger prevents browser bypass.
+- [x] Add safe admin release of unused starter enrollments, preserving sale and consent history; refuses stores with any invoices, teams, devices, keys or changed ownership; admin/MFA checks tested.
+- [x] Run all 321 regression tests and prepare current source plus auditor handoff.
+- [ ] Verify approval/release through Admin → Fast Start with a disposable enrollment: the available signed-in account has only merchant access; no real merchant was modified for testing.
+
 ## Fast merchant sticker launch
 - [x] Add Avery 5160/8160 and 5163/8163 template selection, quantities/start position, alignment adjustments, merchant sticker formatting, PDF download and print opening in Admin → Fast Start; signed-in merchant downloads verified, both PDF sheets visually inspected, spacing/blank preview corrected, both QR codes decoded at 300dpi to the exact sticker URL; 4 placement tests passed. Physical label alignment needs a plain-paper printer check.
 - [x] Fix wallet-paid sticker settlement: signed /stickers/paid checks invoice/sticker binding and blockchain evidence, cron includes static-address bills; Bobby’s 2.55 TSD tx recovered to confirmed with one claim, repeat callback safe, customer page shows Payment received; scheduled checker scans two remaining sticker bills with no errors; 47 tests passed; CryptoPOP handoff updated.

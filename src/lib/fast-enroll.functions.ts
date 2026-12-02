@@ -173,7 +173,7 @@ export const listFastEnrollments = createServerFn({ method: "GET" })
     const { data } = await context.supabase
       .from("fast_enrollments")
       .select(
-        "id, coin_id, tsd_address, business_name, contact_name, email, phone, website, category, street, city, region, postal_code, country, egiving_opt_in, directory_opt_in, signature_path, signed_at, consent_record, status, ip, created_at, store_id, activated_at, welcome_sent_at, welcome_error",
+        "id, coin_id, tsd_address, business_name, contact_name, email, phone, website, category, street, city, region, postal_code, country, egiving_opt_in, directory_opt_in, directory_approved_at, released_at, signature_path, signed_at, consent_record, status, ip, created_at, store_id, activated_at, welcome_sent_at, welcome_error",
       )
       .order("created_at", { ascending: false })
       .limit(200);
@@ -218,4 +218,21 @@ export const fastEnrollmentSignature = createServerFn({ method: "POST" })
     const dataUrl = await fastSignatureDataUrl(row.signature_path);
     if (!dataUrl) throw new Error("The signature file could not be read.");
     return { dataUrl, signedAt: row.signed_at, consent: row.consent_record ?? null };
+  });
+
+/** Privileged review, never ownership assigned from a submitted email. */
+export const reviewFastEnrollment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), action: z.enum(["approve_directory", "release"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { data: mfa, error: mfaError } = await context.supabase.rpc("mfa_ok");
+    if (mfaError || mfa !== true) throw new Error("Complete two-step verification before reviewing this enrollment.");
+    const { starterManagerId } = await import("./fast-welcome.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("review_fast_enrollment", {
+      _id: data.id, _action: data.action, _actor: context.userId, _manager: starterManagerId(),
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
