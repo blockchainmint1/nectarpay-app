@@ -40,6 +40,17 @@ describe("TSD wallet balance", () => {
     expect(omniBalanceFromTxs(txs, ME, 39, 8)).toBe(250);
   });
 
+  it("treats vin[0] as the Omni Class C sender even when vin[1] pays a larger TXC fee", () => {
+    const SWEEP_DEST = "TsweepDestAddress";
+    const txs = [
+      tx("in", [{ addr: PAYER, value: 89999417730 }], ME, 4000),
+      // Sweeping 4,000 TSD out of ME (10,000 sat dust) with SWEEP_DEST funding the fee (38,881 sats)
+      tx("sweep", [{ addr: ME, value: 10000 }, { addr: SWEEP_DEST, value: 38881 }], SWEEP_DEST, 4000),
+    ];
+    expect(omniBalanceFromTxs(txs, ME, 39, 8)).toBe(0);
+    expect(omniBalanceFromTxs([txs[1]!], SWEEP_DEST, 39, 8)).toBe(4000);
+  });
+
   it("ignores tokens other than TSD", () => {
     const txs = [tx("a", [{ addr: PAYER, value: 50000 }], ME, 400, 7)];
     expect(omniBalanceFromTxs(txs, ME, 39, 8)).toBe(0);

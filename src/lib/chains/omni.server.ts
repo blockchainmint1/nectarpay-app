@@ -114,11 +114,10 @@ export function extractOmniIncoming(
     const isMany = payload.type === SEND_TO_MANY;
     if (!isMany && !CREDIT_TYPES.has(payload.type)) continue;
 
-    // Skip if the watched address funded the transaction (change output).
-    const inputAddrs = new Set(
-      tx.vin.map((i) => i.prevout?.scriptpubkey_address).filter(Boolean) as string[],
-    );
-    if (inputAddrs.has(address)) continue;
+    // Skip if the watched address is the Omni sender (Class C: vin[0]).
+    // A consolidation/sweep address may appear in vin[1+] solely to pay the
+    // TXC miner fee while receiving the swept tokens in vout.
+    if (omniSenderOf(tx) === address) continue;
 
     let voutIdx: number;
     let raw: bigint;
@@ -167,25 +166,13 @@ export async function getOmniCredits(
 }
 
 /**
- * Omni "sender" of a transaction: the input address that contributed the most
- * value (Omni Class C rule). Null when no input carries an address.
+ * Omni "sender" of a Class C (OP_RETURN) transaction: the first input's
+ * address (`vin[0]`), matching TEXITcoin Core's `OMNI_CLASS_C` rule in
+ * `omnicore.cpp`. (Largest-input-by-sum was only the legacy Class A/B rule;
+ * under Class C, fee-paying inputs in `vin[1+]` are not the token sender.)
  */
 export function omniSenderOf(tx: EsploraTx): string | null {
-  const byAddr = new Map<string, number>();
-  for (const i of tx.vin) {
-    const a = i.prevout?.scriptpubkey_address;
-    if (!a) continue;
-    byAddr.set(a, (byAddr.get(a) ?? 0) + (i.prevout?.value ?? 0));
-  }
-  let best: string | null = null;
-  let max = -1;
-  for (const [a, v] of byAddr) {
-    if (v > max) {
-      max = v;
-      best = a;
-    }
-  }
-  return best;
+  return tx.vin[0]?.prevout?.scriptpubkey_address ?? null;
 }
 
 /**
