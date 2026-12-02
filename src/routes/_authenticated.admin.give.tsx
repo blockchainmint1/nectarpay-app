@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { PARTNER_API_BASE, PARTNER_API_ENDPOINTS, formatPartnerSetupDetails, normalizeDomains } from "@/lib/card-partners";
+import { cancelDonationAddressChange, reviewDonationSnapshot } from "@/lib/donation-review.functions";
 import { setCardPartnerSecret } from "@/lib/card-partners.functions";
 import { EGIVING_PROGRAM_ADDRESS } from "@/lib/egiving";
 import { INSTITUTION_CATEGORY_LABEL, type InstitutionCategory } from "@/lib/nectargive-institutions";
@@ -300,6 +301,21 @@ function categoryLabel(cat: string | null | undefined) {
 }
 
 function RecipientsSection() {
+  const review = useServerFn(reviewDonationSnapshot);
+  const cancelAddress = useServerFn(cancelDonationAddressChange);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const reviews = useQuery({ queryKey: ["admin", "donation-reviews"], queryFn: async () => {
+    const { data, error } = await supabase.from("egiving_sync_reviews").select("id, sent_at, created_at, snapshot").eq("status", "pending").order("created_at", { ascending: false });
+    if (error) throw error;
+    return data;
+  } });
+  async function decide(id: string, approve: boolean) {
+    if (approve && !confirm("Approve this snapshot's donation-list removals? Previously started payments remain tracked.")) return;
+    setReviewBusy(true);
+    try { await review({ data: { id, approve } }); toast.success(approve ? "Removals approved." : "Removals rejected."); await Promise.all([reviews.refetch(), q.refetch(), syncQ.refetch()]); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Review failed."); }
+    finally { setReviewBusy(false); }
+  }
   const q = useQuery({
     queryKey: ["admin", "egiving-recipients"],
     queryFn: async () => {
@@ -330,7 +346,7 @@ function RecipientsSection() {
       <SectionHeader
         icon={<HeartHandshake className="h-5 w-5" />}
         title="Donation recipients"
-        text="Synced automatically from NectarGive (give.nectar-pay.com). Read-only here — donation addresses and active status are managed in NectarGive."
+        text="Synced automatically from NectarGive (give.nectar-pay.com). Replacement addresses wait 4 hours; large removals need approval here."
         right={
           <div className="text-right text-xs text-muted-foreground">
             <div className="font-medium text-foreground">Last synced</div>
@@ -339,6 +355,13 @@ function RecipientsSection() {
         }
       />
 
+      {(reviews.data ?? []).map((r) => {
+        const snapshot = r.snapshot as { institutions?: Array<{ slug: string; active: boolean; donation_address: string | null }> };
+        const removed = (q.data ?? []).filter((recipient) => recipient.active && !recipient.blocked && !(snapshot.institutions ?? []).some((item) => item.active && (item.slug.toLowerCase() === recipient.slug?.toLowerCase() || item.donation_address === recipient.address)));
+        return <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border border-warning/40 bg-warning/10 p-3">
+        <div className="min-w-0 text-sm"><p>Donation-list removals awaiting approval · {formatSyncTime(r.sent_at)}</p><p className="mt-1 text-xs text-muted-foreground">Hide {removed.length} organizations: {removed.map((item) => item.name).join(", ")}</p></div>
+        <div className="flex gap-2"><Button size="sm" disabled={reviewBusy} onClick={() => void decide(r.id, true)}>Approve removals</Button><Button size="sm" variant="outline" disabled={reviewBusy} onClick={() => void decide(r.id, false)}>Reject</Button></div>
+      </div>; })}
       {lastError && (
         <Card className="border-warning/40 bg-warning/10 p-3 text-xs text-warning">
           Last sync issue: {lastError}
@@ -360,11 +383,23 @@ function RecipientsSection() {
                 <span className="font-medium">{r.name}</span>
                 <Pill tone="primary">{categoryLabel(r.category)}</Pill>
                 <span className="hidden truncate font-mono text-xs text-muted-foreground md:block">{r.address.slice(0, 8)}…{r.address.slice(-6)}</span>
-                <Pill tone={r.active ? "good" : "muted"}>{r.active ? "Active" : "Hidden"}</Pill>
+                <Pill tone={r.active ? "good" : "muted"}>{r.blocked ? "Blocked" : r.pending_address ? "Address pending" : r.active ? "Active" : "Hidden"}</Pill>
                 <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </div>
               {isOpen && (
                 <div className="space-y-2 border-t border-border/60 bg-muted/20 px-4 py-4 text-sm">
+                  {r.pending_address && <div className="space-y-1 border-l-2 border-warning pl-3 text-xs">
+                    <p className="font-medium">Replacement waits until {formatSyncTime(r.pending_activates_at)}</p>
+                    <code className="break-all">{r.pending_address}</code>
+                    <p>The current address stays in use during the wait.</p>
+                    <Button size="sm" variant="outline" disabled={reviewBusy} onClick={async () => {
+                      if (!confirm("Cancel this replacement address and keep the current donation address?")) return;
+                      setReviewBusy(true);
+                      try { await cancelAddress({ data: { address: r.address } }); toast.success("Address change cancelled."); await q.refetch(); }
+                      catch (error) { toast.error(error instanceof Error ? error.message : "Cancellation failed."); }
+                      finally { setReviewBusy(false); }
+                    }}>Cancel address change</Button>
+                  </div>}
                   <div className="text-xs text-muted-foreground">Donation address (read-only · managed in NectarGive)</div>
                   <div className="flex flex-wrap items-center gap-2">
                     <code className="break-all font-mono text-xs">{r.address}</code>
@@ -381,7 +416,7 @@ function RecipientsSection() {
                     {r.website && <a href={r.website} target="_blank" rel="noreferrer" className="text-primary underline">Website</a>}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {r.active ? "Payments to this address count toward the eGiving discount." : "Switched off — payments to this address won't qualify."}
+                    {r.active ? "Payments to this address count toward the eGiving discount." : "Hidden from new payments; previously started sales remain tracked."}
                   </p>
                 </div>
               )}

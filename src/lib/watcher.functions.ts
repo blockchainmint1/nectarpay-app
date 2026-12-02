@@ -287,7 +287,7 @@ async function applyEgiving(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const addrs = (credit.splitRecipients ?? []).map((r) => r.address).filter((a): a is string => !!a && a !== merchantAddress);
   const loadReg = async () => addrs.length
-    ? (await supabaseAdmin.from("egiving_recipients").select("address, kind").in("address", addrs).eq("active", true)).data
+    ? (await supabaseAdmin.rpc("donation_settlement_recipients", { _invoice: invoiceId, _addresses: addrs })).data
     : [] as Array<{ address: string; kind: string }>;
   let reg = await loadReg();
   // An unknown address may be a church HME Give just approved: re-check their list once.
@@ -923,6 +923,8 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
 
   // Wallet keys whose 4-hour wait is over take over now (audit + alert follow).
   try {
+    const { error: donationErr } = await supabaseAdmin.rpc("promote_due_donation_addresses");
+    if (donationErr) console.error("[watcher] donation promotion failed:", donationErr.message);
     const { error: promoteErr } = await supabaseAdmin.rpc("promote_due_chain_keys");
     if (promoteErr) console.error("[watcher] key promotion failed:", promoteErr.message);
   } catch (e) {

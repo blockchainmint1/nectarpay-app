@@ -732,6 +732,10 @@ export type Database = {
           logo_url: string | null
           name: string
           page_url: string | null
+          pending_activates_at: string | null
+          pending_address: string | null
+          pending_payload: Json | null
+          retired_at: string | null
           slug: string | null
           source: string
           synced_at: string | null
@@ -754,6 +758,10 @@ export type Database = {
           logo_url?: string | null
           name: string
           page_url?: string | null
+          pending_activates_at?: string | null
+          pending_address?: string | null
+          pending_payload?: Json | null
+          retired_at?: string | null
           slug?: string | null
           source?: string
           synced_at?: string | null
@@ -775,10 +783,45 @@ export type Database = {
           logo_url?: string | null
           name?: string
           page_url?: string | null
+          pending_activates_at?: string | null
+          pending_address?: string | null
+          pending_payload?: Json | null
+          retired_at?: string | null
           slug?: string | null
           source?: string
           synced_at?: string | null
           website?: string | null
+        }
+        Relationships: []
+      }
+      egiving_sync_reviews: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          reviewed_at: string | null
+          sent_at: string
+          snapshot: NonNullable<Json>
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          sent_at: string
+          snapshot: NonNullable<Json>
+          status?: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          sent_at?: string
+          snapshot?: NonNullable<Json>
+          status?: string
         }
         Relationships: []
       }
@@ -2316,17 +2359,20 @@ export type Database = {
         Row: {
           created_at: string
           excluded_txids: string[]
+          hold_released_at: string | null
           invoice_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           excluded_txids?: string[]
+          hold_released_at?: string | null
           invoice_id: string
         }
         Update: {
           created_at?: string
           excluded_txids?: string[]
+          hold_released_at?: string | null
           invoice_id?: string
         }
         Relationships: [
@@ -3536,6 +3582,10 @@ export type Database = {
         Returns: string
       }
       api_rate_hit: { Args: { _key_id: string }; Returns: number }
+      apply_nectargive_snapshot: {
+        Args: { _approved?: boolean; _snapshot: Json }
+        Returns: Json
+      }
       bump_public_rate: {
         Args: {
           _bucket: string
@@ -3544,10 +3594,21 @@ export type Database = {
         }
         Returns: number
       }
+      cancel_donation_address_change: {
+        Args: { _actor: string; _address: string }
+        Returns: boolean
+      }
       claim_address_index: { Args: { _config_id: string }; Returns: number }
       create_sticker_invoice: {
         Args: { _amount: number; _code: string; _excluded: string[] }
         Returns: string
+      }
+      donation_settlement_recipients: {
+        Args: { _addresses: string[]; _invoice: string }
+        Returns: {
+          address: string
+          kind: string
+        }[]
       }
       email_domain_blocked: { Args: { _email: string }; Returns: boolean }
       fast_enrollment_coin_taken: {
@@ -3607,9 +3668,21 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      promote_due_donation_addresses: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       purge_expired_wallet_challenges: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      release_idle_sticker_hold: {
+        Args: { _invoice: string }
+        Returns: boolean
+      }
+      review_donation_snapshot: {
+        Args: { _actor: string; _approve: boolean; _id: string }
+        Returns: Json
       }
       review_fast_enrollment: {
         Args: { _action: string; _actor: string; _id: string; _manager: string }

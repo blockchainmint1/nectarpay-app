@@ -95,7 +95,8 @@ export const InstitutionsSnapshotSchema = z
     const seenSlugs = new Set<string>();
     const seenAddresses = new Set<string>();
     for (let i = 0; i < data.institutions.length; i++) {
-      const inst = data.institutions[i]!;
+      const inst = data.institutions[i];
+      if (!inst) continue;
       const slugKey = inst.slug.toLowerCase();
       if (seenSlugs.has(slugKey)) {
         ctx.addIssue({
@@ -125,6 +126,7 @@ export type ExistingRecipientRow = {
   kind: string;
   slug: string | null;
   active: boolean;
+  blocked?: boolean;
 };
 
 export type UpsertRecipientRow = {
@@ -134,7 +136,7 @@ export type UpsertRecipientRow = {
   slug: string;
   category: InstitutionCategory;
   active: boolean;
-  blocked: false;
+  blocked: boolean;
   source: "nectargive";
   synced_at: string;
   page_url: string | null;
@@ -145,7 +147,9 @@ export type UpsertRecipientRow = {
 };
 
 /**
- * Pure sync planner: converts a validated NectarGive snapshot + existing DB rows
+ * Legacy preview planner only; NEVER use this result to write recipients.
+ * Production writes must use the atomic apply_nectargive_snapshot RPC.
+ * Converts a validated NectarGive snapshot + existing DB rows
  * into the exact addresses to soft-deactivate and rows to upsert.
  *
  * Rules:
@@ -179,8 +183,8 @@ export function planInstitutionSync(
       name: inst.name,
       slug: inst.slug,
       category: inst.category,
-      active: inst.active,
-      blocked: false,
+      active: inst.active && !churches.some((r) => r.blocked && (r.address === inst.donation_address || r.slug?.toLowerCase() === slugKey)),
+      blocked: churches.some((r) => r.blocked && (r.address === inst.donation_address || r.slug?.toLowerCase() === slugKey)),
       source: "nectargive",
       synced_at: nowIso,
       page_url: inst.page_url,

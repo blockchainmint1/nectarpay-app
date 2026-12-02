@@ -47,12 +47,12 @@ describe("merchant stickers", () => {
 });
 
 describe("public enrollment abuse controls", () => {
-  it("reads the visitor's address off the first x-forwarded-for hop", () => {
+  it("prefers the trusted edge address over a spoofable forwarded hop", () => {
     const headers: Record<string, string> = {
       "x-forwarded-for": "203.0.113.7, 10.0.0.1, 198.51.100.9",
       "cf-connecting-ip": "192.0.2.44",
     };
-    expect(clientIpFromHeaders((n) => headers[n] ?? null)).toBe("203.0.113.7");
+    expect(clientIpFromHeaders((n) => headers[n] ?? null)).toBe("192.0.2.44");
   });
   it("falls back to the connecting address, and to nothing when no header is present", () => {
     expect(clientIpFromHeaders((n) => (n === "cf-connecting-ip" ? " 192.0.2.44 " : null))).toBe("192.0.2.44");

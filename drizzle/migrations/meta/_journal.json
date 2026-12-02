@@ -442,6 +442,20 @@
       "when": 1796241683547,
       "tag": "0062_fast_start_directory_review_and_safe_release",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796250010940,
+      "tag": "0063_donation_feed_safety_and_idle_sticker_holds",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796250286883,
+      "tag": "0064_donation_review_actor_and_cancel",
+      "breakpoints": true
     }
   ]
 }

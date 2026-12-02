@@ -3,6 +3,7 @@
 // `webhook_secret`. Header format matches the docs: `t=<unix>,v1=<hex>`.
 
 import { createHmac } from "crypto";
+import { validateWebhookDestination } from "./webhook-destination.server";
 
 export interface WebhookEvent {
   id: string;                 // unique event id (uuid)
@@ -39,7 +40,9 @@ export async function deliverWebhook(opts: {
   const body = JSON.stringify(opts.event);
   const sig = signWebhookBody(opts.secret, body);
   try {
+    await validateWebhookDestination(opts.url);
     const res = await fetch(opts.url, {
+      redirect: "manual",
       method: "POST",
       headers: {
         "Content-Type": "application/json",

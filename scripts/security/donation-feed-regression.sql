@@ -1,0 +1,48 @@
+-- Rollback-only regression checks: no fixture, alert, invoice or feed state persists.
+BEGIN;
+DO $$
+DECLARE payload jsonb; result jsonb; review_id uuid; approved_at timestamptz; active_before int; admin_id uuid; invoice_id uuid; sid uuid;
+BEGIN
+  UPDATE public.hme_give_sync SET last_issued_at=now()-interval '1 minute' WHERE id=1;
+  INSERT INTO public.egiving_recipients(address,kind,name,slug,category,active,source) VALUES('TAuditDonationOldAddress11111111111','church','Audit fixture','audit-feed-fixture','other',true,'nectargive');
+  SELECT jsonb_build_object('type','institutions.snapshot','version',1,'sent_at',now()-interval '30 seconds','count',count(*),'institutions',jsonb_agg(jsonb_build_object('slug',coalesce(slug,'audit-legacy-'||address),'name',name,'category',coalesce(category,'other'),'active',active,'donation_address',CASE WHEN address='TAuditDonationOldAddress11111111111' THEN 'TAuditDonationNewAddress22222222222' ELSE address END))) INTO payload FROM public.egiving_recipients WHERE kind='church';
+  result:=public.apply_nectargive_snapshot(payload,false);
+  IF result->>'ok'<>'true' THEN RAISE EXCEPTION 'Initial snapshot failed: %',result; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.egiving_recipients WHERE address='TAuditDonationOldAddress11111111111' AND active AND pending_address='TAuditDonationNewAddress22222222222' AND pending_activates_at=now()+interval '4 hours') THEN RAISE EXCEPTION 'Four-hour hold/current address protection failed'; END IF;
+  IF EXISTS(SELECT 1 FROM public.egiving_recipients WHERE address='TAuditDonationNewAddress22222222222' AND active) THEN RAISE EXCEPTION 'New address activated early'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.security_events WHERE kind='donation_feed_changed' AND detail->>'old_address'='TAuditDonationOldAddress11111111111') THEN RAISE EXCEPTION 'Compulsory event missing'; END IF;
+  result:=public.apply_nectargive_snapshot(payload,false);
+  IF result->>'status'<>'409' THEN RAISE EXCEPTION 'Repeated snapshot not rejected'; END IF;
+  result:=public.apply_nectargive_snapshot(jsonb_set(payload,'{sent_at}',to_jsonb(now()-interval '40 seconds')),false);
+  IF result->>'status'<>'409' THEN RAISE EXCEPTION 'Older snapshot not rejected'; END IF;
+  UPDATE public.egiving_recipients SET pending_activates_at=now()+interval '3 hours' WHERE address='TAuditDonationOldAddress11111111111';
+  payload:=jsonb_set(payload,'{sent_at}',to_jsonb(now()-interval '20 seconds'));
+  PERFORM public.apply_nectargive_snapshot(payload,false);
+  IF NOT EXISTS(SELECT 1 FROM public.egiving_recipients WHERE address='TAuditDonationOldAddress11111111111' AND pending_activates_at=now()+interval '3 hours') THEN RAISE EXCEPTION 'Repeat destination postponed hold'; END IF;
+  UPDATE public.egiving_recipients SET pending_activates_at=now()-interval '1 second' WHERE address='TAuditDonationOldAddress11111111111';
+  PERFORM public.promote_due_donation_addresses();
+  IF NOT EXISTS(SELECT 1 FROM public.egiving_recipients WHERE address='TAuditDonationOldAddress11111111111' AND NOT active AND retired_at=now()) OR NOT EXISTS(SELECT 1 FROM public.egiving_recipients WHERE address='TAuditDonationNewAddress22222222222' AND active) THEN RAISE EXCEPTION 'Promotion failed'; END IF;
+  SELECT id INTO sid FROM public.stores LIMIT 1;
+  INSERT INTO public.invoices(store_id,status,fiat_amount,fiat_currency,created_at,expires_at) VALUES(sid,'pending',1,'USD',now()-interval '1 minute',now()+interval '15 minutes') RETURNING id INTO invoice_id;
+  IF NOT EXISTS(SELECT 1 FROM public.donation_settlement_recipients(invoice_id,ARRAY['TAuditDonationOldAddress11111111111'])) THEN RAISE EXCEPTION 'Previously started sale lost old address'; END IF;
+  UPDATE public.invoices SET created_at=now()+interval '1 second' WHERE id=invoice_id;
+  IF EXISTS(SELECT 1 FROM public.donation_settlement_recipients(invoice_id,ARRAY['TAuditDonationOldAddress11111111111'])) THEN RAISE EXCEPTION 'New sale accepted retired destination'; END IF;
+  UPDATE public.egiving_recipients SET blocked=true,active=false WHERE address='TAuditDonationNewAddress22222222222';
+  payload:=jsonb_set(payload,'{sent_at}',to_jsonb(now()-interval '10 seconds'));
+  PERFORM public.apply_nectargive_snapshot(payload,false);
+  IF NOT EXISTS(SELECT 1 FROM public.egiving_recipients WHERE address='TAuditDonationNewAddress22222222222' AND blocked AND NOT active) THEN RAISE EXCEPTION 'Feed cleared a local block'; END IF;
+  SELECT count(*) INTO active_before FROM public.egiving_recipients WHERE kind='church' AND active AND NOT blocked;
+  payload:=jsonb_build_object('type','institutions.snapshot','version',1,'sent_at',now(),'count',0,'institutions','[]'::jsonb);
+  result:=public.apply_nectargive_snapshot(payload,false);
+  IF result->>'pending_review'<>'true' OR (SELECT count(*) FROM public.egiving_recipients WHERE kind='church' AND active AND NOT blocked)<>active_before THEN RAISE EXCEPTION 'Bulk removal bypassed review'; END IF;
+  review_id:=(result->>'review_id')::uuid;
+  SELECT user_id INTO admin_id FROM public.user_roles WHERE role='admin' LIMIT 1;
+  PERFORM public.review_donation_snapshot(review_id,false,admin_id);
+  IF (SELECT status FROM public.egiving_sync_reviews WHERE id=review_id)<>'rejected' THEN RAISE EXCEPTION 'Review rejection failed'; END IF;
+  payload:=jsonb_set(payload,'{sent_at}',to_jsonb(now()+interval '1 second'));
+  result:=public.apply_nectargive_snapshot(payload,false);
+  review_id:=(result->>'review_id')::uuid;
+  PERFORM public.review_donation_snapshot(review_id,true,admin_id);
+  IF EXISTS(SELECT 1 FROM public.egiving_recipients WHERE kind='church' AND active) THEN RAISE EXCEPTION 'Approved removals not applied'; END IF;
+END $$;
+ROLLBACK;

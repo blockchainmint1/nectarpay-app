@@ -147,6 +147,12 @@ describe("planInstitutionSync", () => {
 });
 
 describe("NectarGive partner HMAC contract", () => {
+  it("preserves an existing local block instead of accepting the feed's active flag", () => {
+    const snapshot = InstitutionsSnapshotSchema.parse(makeSnapshot());
+    const plan = planInstitutionSync(snapshot, [{ address: ADDR_A, kind: "church", slug: "ccv", active: false, blocked: true }], "2026-12-02T00:00:00Z");
+    expect(plan.upsertRows[0]?.blocked).toBe(true);
+    expect(plan.upsertRows[0]?.active).toBe(false);
+  });
   it("uses NectarGive's partner ID and verifies <timestamp>.<raw body> within 5 minutes", () => {
     expect(NECTARGIVE_PARTNER_ID).toBe("446c19d0-d1b6-4bc1-84d7-c46585cb78ae");
     const secret = "test-secret-value-at-least-24-chars";

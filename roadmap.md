@@ -1,5 +1,13 @@
 # Roadmap
 
+## Approved audit protections (Dec 2)
+- [x] Make donation snapshots atomic and replay-safe, preserve blocks, hold replacement addresses for 4 hours with compulsory alerts, and review list-wide removals.
+- [x] Safely release abandoned sticker holds without cancelling payment tracking; prefer trusted visitor headers.
+- [x] Validate webhook DNS answers and refuse redirects before sharing sale data.
+- [x] Run 338 regression tests and rollback-only donation/sticker database checks; public list returns 200, unsigned sync returns 401; prepare fresh auditor handoff, no publish.
+- [ ] Verify Admin → Give approval/cancellation end-to-end: restored requester session redirects to merchant Overview and lacks effective admin access.
+- [ ] Verify webhook DNS resolver reachability in published runtime before release: sandbox cannot resolve cloudflare-dns.com; redirects and private-address checks pass isolated tests.
+
 ## Fast Start audit follow-up (Dec 2)
 - [x] Protect public sticker starts with existing visitor counters and a cheap busy check; preserve 15-minute checkout safety. Busy requests do not spend the shared merchant budget; 14 new tests passed.
 - [x] Require admin approval for new Fast Start directory listings without delaying payments or changing existing listings; database trigger prevents browser bypass.

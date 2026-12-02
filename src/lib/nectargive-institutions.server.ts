@@ -2,7 +2,6 @@ import { verifyStickerSignature } from "./sticker-partner";
 import {
   InstitutionsSnapshotSchema,
   NECTARGIVE_PARTNER_ID,
-  planInstitutionSync,
 } from "./nectargive-institutions";
 
 const MAX_BODY_BYTES = 512 * 1024;
@@ -68,62 +67,13 @@ export async function handleInstitutionsSnapshot(request: Request): Promise<Resp
     return json({ error: detail }, 400);
   }
 
-  const snapshot = parsed.data;
-  const { data: existing, error: existingErr } = await supabaseAdmin
-    .from("egiving_recipients")
-    .select("address, kind, slug, active");
-
-  if (existingErr) {
-    await supabaseAdmin
-      .from("hme_give_sync")
-      .update({ last_attempt_at: now, last_error: existingErr.message })
-      .eq("id", 1);
-    return json({ error: "Failed to load current institutions." }, 500);
-  }
-
-  const { deactivateAddresses, upsertRows } = planInstitutionSync(snapshot, existing ?? [], now);
-
-  // Deactivate removed or rotated addresses first so the partial unique active-slug index never conflicts.
-  if (deactivateAddresses.length > 0) {
-    const { error: deactErr } = await supabaseAdmin
-      .from("egiving_recipients")
-      .update({ active: false, synced_at: now })
-      .eq("kind", "church")
-      .in("address", deactivateAddresses);
-    if (deactErr) {
-      await supabaseAdmin
-        .from("hme_give_sync")
-        .update({ last_attempt_at: now, last_error: deactErr.message })
-        .eq("id", 1);
-      return json({ error: "Failed to update retired institutions." }, 500);
-    }
-  }
-
-  if (upsertRows.length > 0) {
-    const { error: upsertErr } = await supabaseAdmin
-      .from("egiving_recipients")
-      .upsert(upsertRows, { onConflict: "address" });
-    if (upsertErr) {
-      await supabaseAdmin
-        .from("hme_give_sync")
-        .update({ last_attempt_at: now, last_error: upsertErr.message })
-        .eq("id", 1);
-      return json({ error: "Failed to save institutions." }, 500);
-    }
-  }
-
-  const activeCount = snapshot.institutions.filter((i) => i.active).length;
-  await supabaseAdmin
-    .from("hme_give_sync")
-    .update({
-      last_issued_at: new Date(Date.parse(snapshot.sent_at)).toISOString(),
-      last_synced_at: now,
-      last_attempt_at: now,
-      last_error: null,
-      recipient_count: activeCount,
-      backup: parsedJson as never,
-    })
-    .eq("id", 1);
-
-  return json({ ok: true, count: snapshot.institutions.length }, 200);
+  // Serialize replay checks, holds, removals, alerts and sync status in one transaction.
+  const { data: result, error } = await supabaseAdmin.rpc("apply_nectargive_snapshot", {
+    _snapshot: parsed.data as unknown as never,
+    _approved: false,
+  });
+  if (error) return json({ error: "Donation snapshot could not be applied safely." }, 503);
+  const body = result as { ok: boolean; status?: number; error?: string } | null;
+  if (!body) return json({ error: "Donation sync unavailable." }, 503);
+  return json(body, body.status ?? 200);
 }

@@ -49,14 +49,16 @@ export function ipWithinLimit(recentCount: number, max: number = ENROLL_IP_MAX):
   return recentCount < max;
 }
 
-/** The visitor's address. Proxies append to x-forwarded-for, so the first hop is the client. */
+/** Prefer the edge-provided visitor address; forwarded values are a fallback only. */
 export function clientIpFromHeaders(get: (name: string) => string | null): string | null {
+  const trusted = get("cf-connecting-ip")?.trim();
+  if (trusted) return trusted;
   const xff = get("x-forwarded-for");
   if (xff) {
     const first = xff.split(",")[0]?.trim();
     if (first) return first;
   }
-  const alt = get("cf-connecting-ip") ?? get("x-real-ip");
+  const alt = get("x-real-ip");
   return alt?.trim() || null;
 }
 

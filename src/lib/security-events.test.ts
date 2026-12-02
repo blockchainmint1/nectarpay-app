@@ -27,5 +27,6 @@ describe("risky-change alerts", () => {
     expect(ownerShouldHear("admin_granted")).toBe(false);
     expect(ownerShouldHear("card_partner_changed")).toBe(false);
     expect(ownerShouldHear("fast_start_review")).toBe(false);
+    expect(ownerShouldHear("donation_feed_changed")).toBe(false);
   });
 });
