@@ -18,6 +18,10 @@ describe("outbound webhook destinations", () => {
     await expect(validateWebhookDestination("https://merchant.example/hook")).rejects.toThrow("unresolved");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("unavailable", { status: 503 })));
     await expect(validateWebhookDestination("https://merchant.example/hook")).rejects.toThrow("unavailable");
+    const redirectFetcher = vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://evil.example" } }));
+    vi.stubGlobal("fetch", redirectFetcher);
+    await expect(validateWebhookDestination("https://merchant.example/hook")).rejects.toThrow("unavailable");
+    expect(redirectFetcher).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({ redirect: "manual" }));
   });
   it("does not follow redirects or forward a sale signature to a second destination", async () => {
     const fetcher = vi.fn(async (url: string | URL) => String(url).includes("dns-query")

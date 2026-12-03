@@ -21,7 +21,7 @@ export async function validateWebhookDestination(url: string): Promise<void> {
     const endpoint = new URL("https://cloudflare-dns.com/dns-query");
     endpoint.searchParams.set("name", host);
     endpoint.searchParams.set("type", type);
-    const response = await fetch(endpoint, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000), redirect: "error" });
+    const response = await fetch(endpoint, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000), redirect: "manual" });
     if (!response.ok) throw new Error("Callback DNS lookup unavailable.");
     const data = await response.json() as { Status?: number; Answer?: Array<{ type: number; data: string }> };
     if (data.Status !== 0) throw new Error("Callback DNS lookup failed.");
