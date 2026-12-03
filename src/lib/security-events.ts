@@ -31,11 +31,24 @@ export function describeSecurityEvent(
   const d = e.detail ?? {};
   const when = `When: ${new Date(e.created_at).toUTCString()}`;
   switch (e.kind as SecurityEventKind) {
-    case "donation_feed_changed":
+    case "donation_feed_changed": {
+      if (d.action === "added") {
+        return {
+          subject: "New charitable organization added to NectarGive",
+          lines: [`Organization: ${s(d.name) ?? s(d.slug) ?? "New organization"}`, `Donation address: ${s(d.new_address) ?? "(none)"}`, d.active ? "Available immediately to shoppers." : "Not currently available to shoppers.", when, "Review Admin → Give if this was unexpected."],
+        };
+      }
+      if (d.action === "list_removal_pending") {
+        return {
+          subject: "⚠️ Donation-list removals need your approval",
+          lines: [`This update would remove ${Number(d.removed_count ?? 0)} organizations.`, `Across the last 24 hours: ${Number(d.rolling_removed_count ?? d.removed_count ?? 0)} of ${Number(d.baseline_total ?? 0)} organizations.`, "This update has not been applied. Review it in Admin → Give.", when],
+        };
+      }
       return {
         subject: "⚠️ Donation recipient safety update",
         lines: [`Action: ${s(d.action) ?? "changed"}`, `Organization: ${s(d.slug) ?? "donation list"}`, `Previous address: ${s(d.old_address) ?? "(none)"}`, `Proposed address: ${s(d.new_address) ?? "(none)"}`, `Activation: ${s(d.activates_at) ?? "See Admin → Give"}`, when, "Review Admin → Give if this was unexpected."],
       };
+    }
     case "fast_start_review":
       return {
         subject: "Fast Start enrollment reviewed",

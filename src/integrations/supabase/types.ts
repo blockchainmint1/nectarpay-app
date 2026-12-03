@@ -3603,6 +3603,7 @@ export type Database = {
         Args: { _amount: number; _code: string; _excluded: string[] }
         Returns: string
       }
+      donation_removal_stats: { Args: { _snapshot: Json }; Returns: Json }
       donation_settlement_recipients: {
         Args: { _addresses: string[]; _invoice: string }
         Returns: {
