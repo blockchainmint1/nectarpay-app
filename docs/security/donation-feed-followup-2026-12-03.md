@@ -1,5 +1,7 @@
 # Donation feed: instant additions and rolling removal review
 
+> Follow-up: migration 0066 supersedes the removal denominator described below. Review found that additions before the first removal could inflate it; the established-identity guard now excludes recent additions from both sides and reconstructs the census without trusting old baseline totals. See donation-established-followup-2026-12-03.md for the current rule and verification.
+
 ## Approved scope
 
 Bobby selected **Alerts + rolling review**: new charitable organizations remain instant with administrator alerts; repeated removals over the preceding 24 hours use the existing approval process. No four-hour hold was added to first-time recipients. Replacement addresses still wait four hours.

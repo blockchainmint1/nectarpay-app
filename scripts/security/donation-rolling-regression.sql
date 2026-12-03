@@ -1,5 +1,6 @@
 -- Rollback-only checks against the real atomic feed functions. No alerts are sent.
 BEGIN;
+SELECT id FROM public.hme_give_sync WHERE id=1 FOR UPDATE;
 DO $$
 DECLARE payload jsonb; result jsonb; stats jsonb; rid uuid; old_rid uuid; admin_id uuid;
 BEGIN
@@ -7,8 +8,8 @@ BEGIN
  UPDATE public.egiving_recipients SET active=false,pending_address=NULL,pending_payload=NULL,pending_activates_at=NULL WHERE kind='church';
  UPDATE public.security_events SET created_at=now()-interval '25 hours' WHERE kind='donation_feed_changed';
  UPDATE public.hme_give_sync SET last_issued_at=now()-interval '1 minute' WHERE id=1;
- INSERT INTO public.egiving_recipients(address,kind,name,slug,category,active,source)
- SELECT 'TRollingFixture'||n,'church','Rolling fixture '||n,'rolling-fixture-'||n,'other',true,'nectargive' FROM generate_series(1,10) n;
+ INSERT INTO public.egiving_recipients(address,kind,name,slug,category,active,source,created_at)
+ SELECT 'TRollingFixture'||n,'church','Rolling fixture '||n,'rolling-fixture-'||n,'other',true,'nectargive',now()-interval '25 hours' FROM generate_series(1,10) n;
  SELECT jsonb_build_object('sent_at',now()-interval '30 seconds','institutions',jsonb_agg(jsonb_build_object('slug',slug,'name',name,'category','other','active',true,'donation_address',address))) INTO payload FROM public.egiving_recipients WHERE active AND kind='church';
  payload:=jsonb_set(payload,'{institutions}',(payload->'institutions')||jsonb_build_array(jsonb_build_object('slug','rolling-new','name','New fixture','category','other','active',true,'donation_address','TRollingNew')));
  result:=public.apply_nectargive_snapshot(payload,false);
@@ -17,6 +18,9 @@ BEGIN
  payload:=jsonb_set(payload,'{sent_at}',to_jsonb(now()-interval '29 seconds'));
  PERFORM public.apply_nectargive_snapshot(payload,false);
  IF (SELECT count(*) FROM public.security_events WHERE kind='donation_feed_changed' AND detail->>'action'='added' AND detail->>'new_address'='TRollingNew')<>1 THEN RAISE EXCEPTION 'Unchanged recipient must not repeat its added alert'; END IF;
+ -- Advance the new fixture's authoritative birth beyond the 24-hour window
+ -- before exercising the established 11-recipient removal budget.
+ UPDATE public.security_events SET created_at=now()-interval '25 hours' WHERE kind='donation_feed_changed' AND detail->>'action'='added' AND detail->>'new_address'='TRollingNew';
  SELECT jsonb_build_object('sent_at',now()-interval '28 seconds','institutions',jsonb_agg(jsonb_build_object('slug',slug,'name',name,'category','other','active',true,'donation_address',address))) INTO payload FROM public.egiving_recipients WHERE active AND kind='church' AND address NOT IN ('TRollingFixture1','TRollingFixture2','TRollingFixture3');
  result:=public.apply_nectargive_snapshot(payload,false);
  IF coalesce((result->>'pending_review')::boolean,false) OR (SELECT count(*) FROM public.egiving_recipients WHERE active AND kind='church')<>8 THEN RAISE EXCEPTION 'First 3 of 11 removals should apply'; END IF;

@@ -463,6 +463,13 @@
       "when": 1796261593658,
       "tag": "0065_donation_added_alerts_rolling_review",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796263843987,
+      "tag": "0066_donation_established_removal_budget",
+      "breakpoints": true
     }
   ]
 }

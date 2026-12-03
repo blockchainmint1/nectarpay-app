@@ -1,8 +1,9 @@
 # Roadmap
 
 ## Approved audit protections (Dec 2)
+- [x] Close the approved additions-before-removals loophole: established identities alone set the allowance, new recipients remain instant, all three rollback-only donation suites and 338 app tests passed; prepare updated auditor handoff without publishing. The shared database helper is applied; signed HTTP ingestion/admin browser approval and prior webhook release checks remain unverified.
 - [x] Review the Dec 4 re-audit and full audit report: both donation-feed gaps are valid; commit bfcd4d2 was published afterward (live build 1796250703610), so the old-endpoint deployment warning is resolved. No merchant callback has run since publish, so production DNS resolver access remains unverified.
-- [x] Implement Bobby's approved Alerts + rolling review: new recipients remain instant with compulsory admin alert events; more-than-half removals across a rolling 24 hours require approval, and additions cannot dilute the baseline. Applied to the shared database; friendlier alert wording saved but not published.
+- [x] Implement Bobby's approved Alerts + rolling review: new recipients remain instant with compulsory admin alert events; more-than-half removals across a rolling 24 hours require approval. The original first-removal baseline was superseded by the established-identity follow-up above. Applied to the shared database; no website publication in this task.
 - [x] Run all 338 tests plus both rollback-only donation database suites; correct public list returns 200 and unsigned partner sync returns 401; provide the auditor with the new commit, full change patch and validation limits. No test records persisted and no real alert was sent.
 - [x] Make donation snapshots atomic and replay-safe, preserve blocks, hold replacement addresses for 4 hours with compulsory alerts, and review list-wide removals.
 - [x] Safely release abandoned sticker holds without cancelling payment tracking; prefer trusted visitor headers.
