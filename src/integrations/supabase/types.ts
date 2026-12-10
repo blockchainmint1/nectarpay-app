@@ -1091,6 +1091,7 @@ export type Database = {
           recipient_count: number
           rejected_count: number
           stale_alerted_at: string | null
+          unknown_rejected_count: number
         }
         ComputedFields: never
         Insert: {
@@ -1106,6 +1107,7 @@ export type Database = {
           recipient_count?: number
           rejected_count?: number
           stale_alerted_at?: string | null
+          unknown_rejected_count?: number
         }
         Update: {
           backup?: Json | null
@@ -1120,6 +1122,7 @@ export type Database = {
           recipient_count?: number
           rejected_count?: number
           stale_alerted_at?: string | null
+          unknown_rejected_count?: number
         }
         Relationships: []
       }
