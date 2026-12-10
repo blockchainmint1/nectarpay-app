@@ -27,3 +27,4 @@
 
 - Idle sticker holds release after a final scan and atomic recheck, never by cancelling invoices; equal-amount windows cannot overlap. Why: abandoned checkouts must not lose or double-credit payments.
 - Webhooks validate every A/AAAA answer through a fixed DNS-over-HTTPS endpoint and never follow redirects; preflight is not transport pinning. Why: block internal destinations and redirected disclosure without promising rebinding protection.
+- Directory map pins come from stores.business_lat/lng; full physical listings without one are geocoded from their street address by src/lib/store-geocode.server.ts (Google Maps gateway, run from the rates cron, 5 per run, failures retried after 7 days, refreshed after 30 days). Hand-entered pins (no business_geocoded_at) are never overwritten; a DB trigger clears only geocoded pins when the address changes. Why: partners hide stores with no location, and Google limits how long geocodes may be kept.
