@@ -1,7 +1,8 @@
 import { verifyStickerSignature } from "./sticker-partner";
 import {
   InstitutionsSnapshotSchema,
-  NECTARGIVE_PARTNER_ID,
+  NECTARGIVE_CARD_DOMAIN,
+  selectNectarGivePartner,
 } from "./nectargive-institutions";
 
 const MAX_BODY_BYTES = 512 * 1024;
@@ -16,7 +17,7 @@ export async function handleInstitutionsSnapshot(request: Request): Promise<Resp
   const signature = request.headers.get("x-hme-signature")?.trim().toLowerCase() ?? "";
 
   if (
-    partnerId !== NECTARGIVE_PARTNER_ID ||
+    !partnerId ||
     !/^\d{10}$/.test(timestamp) ||
     Math.abs(Date.now() / 1000 - Number(timestamp)) > 300 ||
     !/^[0-9a-f]{64}$/.test(signature)
@@ -25,14 +26,15 @@ export async function handleInstitutionsSnapshot(request: Request): Promise<Resp
   }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: partner, error: partnerError } = await supabaseAdmin
+  const { data: partners, error: partnerError } = await supabaseAdmin
     .from("card_partners")
-    .select("id, secret, active")
-    .eq("id", NECTARGIVE_PARTNER_ID)
-    .maybeSingle();
+    .select("id, secret, active, card_domains")
+    .eq("active", true)
+    .contains("card_domains", [NECTARGIVE_CARD_DOMAIN]);
 
   if (partnerError) return json({ error: "Partner authentication unavailable." }, 503);
-  if (!partner || !partner.active || !partner.secret) {
+  const partner = selectNectarGivePartner(partnerId, partners ?? []);
+  if (!partner?.secret) {
     return json({ error: "Unauthorized." }, 401);
   }
 

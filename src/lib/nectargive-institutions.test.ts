@@ -4,8 +4,10 @@ import { EGIVING_PROGRAM_ADDRESS } from "./egiving";
 import { verifyStickerSignature } from "./sticker-partner";
 import {
   InstitutionsSnapshotSchema,
+  NECTARGIVE_CARD_DOMAIN,
   NECTARGIVE_PARTNER_ID,
   planInstitutionSync,
+  selectNectarGivePartner,
   type ExistingRecipientRow,
 } from "./nectargive-institutions";
 
@@ -147,13 +149,37 @@ describe("planInstitutionSync", () => {
 });
 
 describe("NectarGive partner HMAC contract", () => {
+  const replacementPartner = {
+    id: "1938b5ee-82aa-436c-918e-785b401d81d7",
+    active: true,
+    card_domains: [NECTARGIVE_CARD_DOMAIN],
+    secret: "test-secret-value-at-least-24-chars",
+  };
+
   it("preserves an existing local block instead of accepting the feed's active flag", () => {
     const snapshot = InstitutionsSnapshotSchema.parse(makeSnapshot());
     const plan = planInstitutionSync(snapshot, [{ address: ADDR_A, kind: "church", slug: "ccv", active: false, blocked: true }], "2026-12-02T00:00:00Z");
     expect(plan.upsertRows[0]?.blocked).toBe(true);
     expect(plan.upsertRows[0]?.active).toBe(false);
   });
-  it("uses NectarGive's partner ID and verifies <timestamp>.<raw body> within 5 minutes", () => {
+
+  it("accepts Chad's original partner ID with the replacement admin-managed wallet", () => {
+    expect(selectNectarGivePartner(NECTARGIVE_PARTNER_ID, [replacementPartner])).toBe(replacementPartner);
+  });
+
+  it("accepts the current admin wallet ID and rejects an unrelated ID", () => {
+    expect(selectNectarGivePartner(replacementPartner.id, [replacementPartner])).toBe(replacementPartner);
+    expect(selectNectarGivePartner("75a5d16d-b29c-4702-aa5e-727860024f49", [replacementPartner])).toBeNull();
+  });
+
+  it("rejects inactive, wrong-domain, missing-key, and ambiguous legacy wallet configurations", () => {
+    expect(selectNectarGivePartner(NECTARGIVE_PARTNER_ID, [{ ...replacementPartner, active: false }])).toBeNull();
+    expect(selectNectarGivePartner(NECTARGIVE_PARTNER_ID, [{ ...replacementPartner, card_domains: ["cryptopop.org"] }])).toBeNull();
+    expect(selectNectarGivePartner(NECTARGIVE_PARTNER_ID, [{ ...replacementPartner, secret: null }])).toBeNull();
+    expect(selectNectarGivePartner(NECTARGIVE_PARTNER_ID, [replacementPartner, { ...replacementPartner, id: "another-current-id" }])).toBeNull();
+  });
+
+  it("uses NectarGive's original contract ID and verifies <timestamp>.<raw body> within 5 minutes", () => {
     expect(NECTARGIVE_PARTNER_ID).toBe("446c19d0-d1b6-4bc1-84d7-c46585cb78ae");
     const secret = "test-secret-value-at-least-24-chars";
     const raw = JSON.stringify(makeSnapshot());

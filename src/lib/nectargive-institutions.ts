@@ -1,8 +1,37 @@
 import { z } from "zod";
 import { EGIVING_PROGRAM_ADDRESS } from "./egiving";
 
-/** NectarGive (give.nectar-pay.com) partner ID in card_partners. */
+/** NectarGive's original signed-contract partner ID. */
 export const NECTARGIVE_PARTNER_ID = "446c19d0-d1b6-4bc1-84d7-c46585cb78ae";
+export const NECTARGIVE_CARD_DOMAIN = "wallet.give.nectar-pay.com";
+
+export type NectarGivePartnerIdentity = {
+  id: string;
+  active: boolean;
+  card_domains: string[];
+  secret: string | null;
+};
+
+/**
+ * Resolve the replacement admin-managed wallet without breaking Chad's original contract.
+ * The original ID is an alias only when exactly one active NectarGive wallet exists;
+ * every request still has to authenticate with that wallet's current secret.
+ */
+export function selectNectarGivePartner(
+  requestedPartnerId: string,
+  partners: NectarGivePartnerIdentity[],
+): NectarGivePartnerIdentity | null {
+  const eligible = partners.filter(
+    (partner) =>
+      partner.active &&
+      Boolean(partner.secret) &&
+      partner.card_domains.includes(NECTARGIVE_CARD_DOMAIN),
+  );
+  if (requestedPartnerId === NECTARGIVE_PARTNER_ID) {
+    return eligible.length === 1 ? (eligible[0] ?? null) : null;
+  }
+  return eligible.find((partner) => partner.id === requestedPartnerId) ?? null;
+}
 
 export const INSTITUTION_CATEGORIES = [
   "church",

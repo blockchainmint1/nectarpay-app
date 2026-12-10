@@ -1,5 +1,11 @@
 # Roadmap
 
+## NectarGive institution sync (Dec 10)
+- [x] Trace Chad's rejected signed updates: the original partner row was replaced in Admin, but the intake still required the deleted ID. Accept Chad's original signed contract ID and the current admin wallet ID, resolved through the single active NectarGive wallet domain and authenticated with its current secret; ambiguous, inactive, wrong-domain and missing-key configurations remain rejected.
+- [x] Verify 341 regression tests, a clean build, and invalid-signature 401s through both accepted IDs.
+- [ ] Publish after third-party security review, then have Chad resend the current list and verify Canyon Church of Christ, Christ Church of the Valley and Monson Church match NectarGive.
+- [x] Explain Christ Church of the Valley: it is inactive, not blocked; the last successful NectarGive snapshot on Nov 25 contained only Monson Church.
+
 ## Approved audit protections (Dec 2)
 - [x] Close the approved additions-before-removals loophole: established identities alone set the allowance, new recipients remain instant, all three rollback-only donation suites and 338 app tests passed; prepare updated auditor handoff without publishing. The shared database helper is applied; signed HTTP ingestion/admin browser approval and prior webhook release checks remain unverified.
 - [x] Review the Dec 4 re-audit and full audit report: both donation-feed gaps are valid; commit bfcd4d2 was published afterward (live build 1796250703610), so the old-endpoint deployment warning is resolved. No merchant callback has run since publish, so production DNS resolver access remains unverified.
