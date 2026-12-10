@@ -45,16 +45,19 @@ export async function handleInstitutionsSnapshot(request: Request): Promise<Resp
 
   if (partnerError) return reject({ error: "Partner authentication unavailable." }, 503);
   const partner = selectNectarGivePartner(partnerId, partners ?? []);
-  if (!partner?.secret) {
+  if (!partner) {
     return reject({ error: "Unauthorized." }, 401);
   }
+  // Institution updates use their own key, separate from the wallet's card/sticker key.
+  const updateKey = process.env["GIVE_RECIPIENT_UPDATE_KEY"];
+  if (!updateKey) return reject({ error: "Partner authentication unavailable." }, 503);
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) {
     return reject({ error: "Snapshot payload too large." }, 413);
   }
 
-  if (!verifyStickerSignature(partner.secret, raw, timestamp, signature)) {
+  if (!verifyStickerSignature(updateKey, raw, timestamp, signature)) {
     return reject({ error: "Unauthorized." }, 401);
   }
 
