@@ -68,8 +68,11 @@ export async function deliverDueGiveReports(limit = 10): Promise<{ attempted: nu
     .select("id, secret, report_url, active")
     .eq("active", true)
     .contains("card_domains", [NECTARGIVE_CARD_DOMAIN]);
-  const partner = (partners ?? []).find((p) => p.secret && p.report_url && isPublicWebhookUrl(p.report_url));
+  const partner = (partners ?? []).find((p) => p.report_url && isPublicWebhookUrl(p.report_url));
   if (!partner) return { attempted: 0, delivered: 0, waiting: "NectarGive report address not configured" };
+  // One shared NectarGive key for both directions (institution updates in, sale reports out).
+  const giveKey = process.env["GIVE_RECIPIENT_UPDATE_KEY"];
+  if (!giveKey) return { attempted: 0, delivered: 0, waiting: "NectarGive key not configured" };
 
   const nowIso = new Date().toISOString();
   const { data: rows } = await db
@@ -104,7 +107,7 @@ export async function deliverDueGiveReports(limit = 10): Promise<{ attempted: nu
           "Content-Type": "application/json",
           "X-HME-Partner": partner.id,
           "X-HME-Timestamp": ts,
-          "X-HME-Signature": signGiveReport(partner.secret!, ts, raw),
+          "X-HME-Signature": signGiveReport(giveKey, ts, raw),
           "Idempotency-Key": row.invoice_id,
         },
         body: raw,
