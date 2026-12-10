@@ -359,6 +359,7 @@ export type Database = {
           is_default: boolean
           name: string
           pay_url: string
+          report_url: string | null
           secret: string | null
           secret_fingerprint: string | null
           updated_at: string
@@ -375,6 +376,7 @@ export type Database = {
           is_default?: boolean
           name: string
           pay_url: string
+          report_url?: string | null
           secret?: string | null
           secret_fingerprint?: string | null
           updated_at?: string
@@ -390,6 +392,7 @@ export type Database = {
           is_default?: boolean
           name?: string
           pay_url?: string
+          report_url?: string | null
           secret?: string | null
           secret_fingerprint?: string | null
           updated_at?: string
@@ -1025,6 +1028,51 @@ export type Database = {
             columns: ["store_id"]
             isOneToOne: false
             referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      give_sale_reports: {
+        Row: {
+          attempt: number
+          created_at: string
+          delivered_at: string | null
+          id: string
+          invoice_id: string
+          last_error: string | null
+          last_payload: Json | null
+          last_status: number | null
+          next_retry_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt?: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          invoice_id: string
+          last_error?: string | null
+          last_payload?: Json | null
+          last_status?: number | null
+          next_retry_at?: string
+        }
+        Update: {
+          attempt?: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          invoice_id?: string
+          last_error?: string | null
+          last_payload?: Json | null
+          last_status?: number | null
+          next_retry_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "give_sale_reports_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
         ]

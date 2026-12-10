@@ -189,3 +189,8 @@
 
 ## Give Back wording
 - [x] Replace "church" with "charitable organization" (or "charity" where space is tight) on every customer- and merchant-facing screen and email: Give Back page, store page tile, eGiving report, POS receipt line, customer receipt email, Fast Start page, merchant Docs guide, API reference, Admin → Give labels, merchant pitch/manifesto/CryptoPOP training and the README. Database values, internal names and test fixtures unchanged.
+
+## NectarGive sale reports (Dec 10)
+- [x] Signed report outbox, retries, Monson's 4 Nov 26 sales queued
+- [ ] Waiting on Chad: report receiving address + confirm payload format
+- [ ] Publish, then set report address and verify Monson shows merchant details

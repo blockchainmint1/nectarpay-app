@@ -940,6 +940,14 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
     console.error("[watcher] webhook retry failed:", (e as Error).message);
   }
 
+  // Signed giving-sale reports to NectarGive (queued by a trigger, retried here).
+  try {
+    const { deliverDueGiveReports } = await import("./give-sale-report.server");
+    await deliverDueGiveReports();
+  } catch (e) {
+    console.error("[watcher] give report failed:", (e as Error).message);
+  }
+
   // Risky-change alerts (webhooks, admins, API keys, terminals, code lockouts).
   try {
     const { dispatchSecurityEvents } = await import("./security-events.server");

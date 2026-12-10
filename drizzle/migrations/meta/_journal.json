@@ -484,6 +484,20 @@
       "when": 1796919762492,
       "tag": "0068_store_geocoding",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796920175912,
+      "tag": "0069_give_sale_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796920261218,
+      "tag": "0070_give_sale_reports_policy_perf",
+      "breakpoints": true
     }
   ]
 }
