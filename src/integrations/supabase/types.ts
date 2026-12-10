@@ -1084,8 +1084,13 @@ export type Database = {
           last_attempt_at: string | null
           last_error: string | null
           last_issued_at: string | null
+          last_rejected_at: string | null
+          last_rejected_partner: string | null
+          last_rejected_status: number | null
           last_synced_at: string | null
           recipient_count: number
+          rejected_count: number
+          stale_alerted_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1094,8 +1099,13 @@ export type Database = {
           last_attempt_at?: string | null
           last_error?: string | null
           last_issued_at?: string | null
+          last_rejected_at?: string | null
+          last_rejected_partner?: string | null
+          last_rejected_status?: number | null
           last_synced_at?: string | null
           recipient_count?: number
+          rejected_count?: number
+          stale_alerted_at?: string | null
         }
         Update: {
           backup?: Json | null
@@ -1103,8 +1113,13 @@ export type Database = {
           last_attempt_at?: string | null
           last_error?: string | null
           last_issued_at?: string | null
+          last_rejected_at?: string | null
+          last_rejected_partner?: string | null
+          last_rejected_status?: number | null
           last_synced_at?: string | null
           recipient_count?: number
+          rejected_count?: number
+          stale_alerted_at?: string | null
         }
         Relationships: []
       }
@@ -3729,6 +3744,10 @@ export type Database = {
       }
       purge_expired_wallet_challenges: {
         Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      record_give_sync_rejection: {
+        Args: { _partner: string; _status: number }
         Returns: undefined
       }
       release_idle_sticker_hold: {

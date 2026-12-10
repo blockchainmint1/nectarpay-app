@@ -12,7 +12,8 @@ export type SecurityEventKind =
   | "payout_address_cancelled"
   | "card_partner_changed"
   | "fast_start_review"
-  | "donation_feed_changed";
+  | "donation_feed_changed"
+  | "donation_feed_stale";
 
 export interface SecurityEventRow {
   kind: string;
@@ -49,6 +50,17 @@ export function describeSecurityEvent(
         lines: [`Action: ${s(d.action) ?? "changed"}`, `Organization: ${s(d.slug) ?? "donation list"}`, `Previous address: ${s(d.old_address) ?? "(none)"}`, `Proposed address: ${s(d.new_address) ?? "(none)"}`, `Activation: ${s(d.activates_at) ?? "See Admin → Give"}`, when, "Review Admin → Give if this was unexpected."],
       };
     }
+    case "donation_feed_stale":
+      return {
+        subject: "⚠️ NectarGive donation list has not arrived in 24 hours",
+        lines: [
+          `Last good list: ${s(d.last_synced_at) ?? "never"}`,
+          `Refused updates so far: ${Number(d.rejected_count ?? 0)}${d.last_rejected_status ? ` (last error ${Number(d.last_rejected_status)} at ${s(d.last_rejected_at) ?? "unknown time"})` : ""}`,
+          ...(s(d.last_error) ? [`Last problem: ${s(d.last_error)}`] : []),
+          "New or changed organizations will not reach shoppers until this is fixed.",
+          when,
+        ],
+      };
     case "fast_start_review":
       return {
         subject: "Fast Start enrollment reviewed",
@@ -139,5 +151,5 @@ export function describeSecurityEvent(
 
 /** Store owners hear about their own store's events; admins hear about everything. */
 export function ownerShouldHear(kind: string): boolean {
-  return kind !== "admin_granted" && kind !== "card_partner_changed" && kind !== "fast_start_review" && kind !== "donation_feed_changed";
+  return kind !== "admin_granted" && kind !== "card_partner_changed" && kind !== "fast_start_review" && kind !== "donation_feed_changed" && kind !== "donation_feed_stale";
 }

@@ -10,6 +10,17 @@ const MAX_BODY_BYTES = 512 * 1024;
 export async function handleInstitutionsSnapshot(request: Request): Promise<Response> {
   const json = (body: unknown, status: number) =>
     Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+  // Refusals happen before the snapshot RPC, so record them (status + claimed
+  // partner id only, never the signature) to keep a broken feed visible.
+  const reject = async (body: unknown, status: number) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.rpc("record_give_sync_rejection", { _status: status, _partner: partnerId });
+    } catch (e) {
+      console.error("[give-sync] could not record rejection", (e as Error).message);
+    }
+    return json(body, status);
+  };
 
   // Reject missing/mismatched partner headers BEFORE reading the request body.
   const partnerId = request.headers.get("x-hme-partner")?.trim() ?? "";
@@ -22,7 +33,7 @@ export async function handleInstitutionsSnapshot(request: Request): Promise<Resp
     Math.abs(Date.now() / 1000 - Number(timestamp)) > 300 ||
     !/^[0-9a-f]{64}$/.test(signature)
   ) {
-    return json({ error: "Unauthorized." }, 401);
+    return reject({ error: "Unauthorized." }, 401);
   }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -32,19 +43,19 @@ export async function handleInstitutionsSnapshot(request: Request): Promise<Resp
     .eq("active", true)
     .contains("card_domains", [NECTARGIVE_CARD_DOMAIN]);
 
-  if (partnerError) return json({ error: "Partner authentication unavailable." }, 503);
+  if (partnerError) return reject({ error: "Partner authentication unavailable." }, 503);
   const partner = selectNectarGivePartner(partnerId, partners ?? []);
   if (!partner?.secret) {
-    return json({ error: "Unauthorized." }, 401);
+    return reject({ error: "Unauthorized." }, 401);
   }
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) {
-    return json({ error: "Snapshot payload too large." }, 413);
+    return reject({ error: "Snapshot payload too large." }, 413);
   }
 
   if (!verifyStickerSignature(partner.secret, raw, timestamp, signature)) {
-    return json({ error: "Unauthorized." }, 401);
+    return reject({ error: "Unauthorized." }, 401);
   }
 
   const now = new Date().toISOString();

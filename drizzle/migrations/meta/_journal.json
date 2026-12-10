@@ -498,6 +498,13 @@
       "when": 1796920261218,
       "tag": "0070_give_sale_reports_policy_perf",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796922683733,
+      "tag": "0071_give_sync_rejection_tracking",
+      "breakpoints": true
     }
   ]
 }

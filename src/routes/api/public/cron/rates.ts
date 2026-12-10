@@ -17,6 +17,12 @@ export const Route = createFileRoute("/api/public/cron/rates")({
           } catch (e) {
             console.error("[store-geocode]", (e as Error).message);
           }
+          try {
+            const { checkGiveSyncHealth } = await import("@/lib/give-sync-health.server");
+            await checkGiveSyncHealth();
+          } catch (e) {
+            console.error("[give-sync-health]", (e as Error).message);
+          }
           return Response.json({ ok: true, ...result, pins });
         } catch (e) {
           return Response.json(
