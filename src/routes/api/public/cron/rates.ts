@@ -10,7 +10,14 @@ export const Route = createFileRoute("/api/public/cron/rates")({
         if (unauthorized) return unauthorized;
         try {
           const result = await pollRates();
-          return Response.json({ ok: true, ...result });
+          let pins: unknown = null;
+          try {
+            const { placeMissingStorePins } = await import("@/lib/store-geocode.server");
+            pins = await placeMissingStorePins(5);
+          } catch (e) {
+            console.error("[store-geocode]", (e as Error).message);
+          }
+          return Response.json({ ok: true, ...result, pins });
         } catch (e) {
           return Response.json(
             { ok: false, error: (e as Error).message },

@@ -2537,6 +2537,8 @@ export type Database = {
           business_country: string | null
           business_description: string | null
           business_email: string | null
+          business_geocode_tried_at: string | null
+          business_geocoded_at: string | null
           business_hours: string | null
           business_lat: number | null
           business_lng: number | null
@@ -2626,6 +2628,8 @@ export type Database = {
           business_country?: string | null
           business_description?: string | null
           business_email?: string | null
+          business_geocode_tried_at?: string | null
+          business_geocoded_at?: string | null
           business_hours?: string | null
           business_lat?: number | null
           business_lng?: number | null
@@ -2714,6 +2718,8 @@ export type Database = {
           business_country?: string | null
           business_description?: string | null
           business_email?: string | null
+          business_geocode_tried_at?: string | null
+          business_geocoded_at?: string | null
           business_hours?: string | null
           business_lat?: number | null
           business_lng?: number | null
