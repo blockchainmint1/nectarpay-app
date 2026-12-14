@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
+import { TurnstileCheck } from "@/components/turnstile-check";
+import { requireTurnstileToken } from "@/lib/turnstile";
 import { signupEmailBlocked } from "@/lib/signup-guard";
 import { BLOCKED_SIGNUP_MESSAGE, friendlySignupError } from "@/lib/signup-email";
 import { lovable } from "@/integrations/lovable";
@@ -31,6 +33,8 @@ import {
 export function Welcome({ signedIn, redirectTo = "/start" }: { signedIn: boolean; redirectTo?: string }) {
   const [mode, setMode] = useState<"choose" | "email">("choose");
   const [email, setEmail] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
@@ -84,6 +88,7 @@ export function Welcome({ signedIn, redirectTo = "/start" }: { signedIn: boolean
     }
     setBusy(true);
     try {
+      const checkedToken = requireTurnstileToken(captchaToken);
       if (await signupEmailBlocked(trimmed)) {
         toast.error(BLOCKED_SIGNUP_MESSAGE);
         return;
@@ -93,6 +98,7 @@ export function Welcome({ signedIn, redirectTo = "/start" }: { signedIn: boolean
         options: {
           emailRedirectTo: `${window.location.origin}${redirectTo}`,
           shouldCreateUser: true,
+          captchaToken: checkedToken,
         },
       });
       if (error) throw error;
@@ -101,6 +107,8 @@ export function Welcome({ signedIn, redirectTo = "/start" }: { signedIn: boolean
       toast.error(e instanceof Error ? friendlySignupError(e.message) : "Could not send your code");
     } finally {
       setBusy(false);
+      setCaptchaToken("");
+      setCaptchaAttempt(value => value + 1);
     }
   }
 
@@ -224,10 +232,11 @@ export function Welcome({ signedIn, redirectTo = "/start" }: { signedIn: boolean
                 className="mt-1 h-14 w-full rounded-lg border border-input bg-background px-4 text-lg"
               />
             </label>
+            <TurnstileCheck key={captchaAttempt} onToken={setCaptchaToken} />
             <Button
               size="lg"
               onClick={sendCode}
-              disabled={busy || !email.trim()}
+              disabled={busy || !email.trim() || !captchaToken}
               className="h-14 w-full text-base"
             >
               {busy ? "Sending…" : "Email me a sign-in code"}{" "}

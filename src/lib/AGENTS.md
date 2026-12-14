@@ -37,3 +37,5 @@
 - Every v1 API-key handler calls enforceApiRateLimits (per key and per store); stores hold at most 10 active keys (DB trigger). Why: extra keys or inline auth must not bypass limits.
 - sendInvoiceEmail requires storeId and enforces atomic invoice_email_recipient_quota_hit (store/day and normalized recipient/day, lower store allowance for new stores or unconfirmed owners, once-per-day halfway and limit admin alerts). The legacy quota function is retained only until older deployments retire. Why: all sending paths must share relay protection without breaking the deployed app.
 - The v1 webhooks history never returns the remote server's reply body, only NectarPay's own notes. Why: the outbox must not become a public-host probe.
+
+- Email-code auth on /auth and onboarding requires a fresh Turnstile token and passes it to Cloud Auth; only TURNSTILE_API is public, TURNSTILE_SECRET stays private and must be configured in hosted CAPTCHA settings after audited publication. Why: browser checks alone cannot block direct signup API calls.

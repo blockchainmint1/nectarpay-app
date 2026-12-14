@@ -1,5 +1,11 @@
 # Roadmap
 
+## Turnstile signup protection (Dec 14)
+- [x] Confirm TURNSTILE_API is the public site key; keep TURNSTILE_SECRET private.
+- [x] Add robot check to both email-code entry points, fresh tokens per attempt, expiry/error refusal and retry.
+- [x] All 377 tests pass; /auth, /signup and /start simulated browser flows check token gating, expiry, forwarding, reset and retry without sending emails. Real widget unavailable on localhost; failure/retry verified. Auditor handoff prepared.
+- [ ] Publish after auditor approval, then configure Cloud Auth CAPTCHA with Cloudflare Turnstile and the saved secret; verify real allowed-host signup and direct invalid-token rejection. Hosted CAPTCHA settings have no agent configuration tool.
+
 ## Hide disabled probe stores (Dec 14)
 - [x] Exclude closed stores from Stores, Overview, phone store selectors, terminal pairing, report/export/customer selectors and Admin Give participation; preserve account closure history and administrative audit reads. No data or permission changes.
 - [x] Verify Bobby's Stores and Overview in the running preview; all 372 regression tests pass. Prepare auditor handoff with final commit.
