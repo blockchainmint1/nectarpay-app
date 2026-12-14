@@ -53,6 +53,11 @@ export const Route = createFileRoute("/api/public/v1/me")({
           if (keyRow.revoked_at) {
             return json({ error: "API key has been revoked." }, 401);
           }
+          {
+            const { enforceApiRateLimits } = await import("@/lib/api-key-auth.server");
+            const limited = await enforceApiRateLimits(supabaseAdmin, keyRow.id, keyRow.store_id);
+            if (limited) return limited;
+          }
 
           const { data: store } = await supabaseAdmin
             .from("stores")

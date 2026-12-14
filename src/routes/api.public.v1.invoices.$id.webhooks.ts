@@ -44,7 +44,9 @@ export const Route = createFileRoute("/api/public/v1/invoices/$id/webhooks")({
               delivered_at: r.delivered_at,
               next_retry_at: r.next_retry_at,
               created_at: r.created_at,
-              response_body: (r.response_body ?? "").slice(0, 500) || null,
+              // Never echo what the merchant's server answered (would turn the outbox into a probe);
+              // only NectarPay's own notes, which are saved when no HTTP status was received.
+              response_body: r.status_code == null ? (r.response_body ?? "").slice(0, 200) || null : null,
               event_type:
                 (r.payload as { type?: string } | null)?.type ?? null,
               event_id: (r.payload as { id?: string } | null)?.id ?? null,

@@ -53,17 +53,8 @@ export async function authenticateApiKey(request: Request): Promise<
     };
   }
 
-  const { data: hits } = await supabaseAdmin.rpc("api_rate_hit" as never, { _key_id: keyRow.id } as never);
-  if (typeof hits === "number" && hits > API_RATE_LIMIT_PER_MIN) {
-    const retry = String(60 - new Date().getUTCSeconds());
-    return {
-      error: apiJson(
-        { error: `Too many requests. Limit is ${API_RATE_LIMIT_PER_MIN} per minute per key; try again in ${retry} seconds.`, retry_after_seconds: Number(retry) },
-        429,
-        { "Retry-After": retry, "X-RateLimit-Limit": String(API_RATE_LIMIT_PER_MIN), "X-RateLimit-Remaining": "0" },
-      ),
-    };
-  }
+  const limited = await enforceApiRateLimits(supabaseAdmin, keyRow.id, keyRow.store_id);
+  if (limited) return { error: limited };
 
   await supabaseAdmin
     .from("api_keys")
@@ -71,4 +62,34 @@ export async function authenticateApiKey(request: Request): Promise<
     .eq("id", keyRow.id);
 
   return { keyRow: { id: keyRow.id, store_id: keyRow.store_id }, supabaseAdmin };
+}
+
+/** Per-store cap across all of a store's keys, so extra keys don't multiply the limit. */
+export const API_STORE_RATE_LIMIT_PER_MIN = 600;
+
+/**
+ * Per-key and per-store request limits. Every v1 handler that accepts an API
+ * key must call this (authenticateApiKey does). Returns a 429 response or null.
+ */
+export async function enforceApiRateLimits(
+  supabaseAdmin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"],
+  keyId: string,
+  storeId: string,
+): Promise<Response | null> {
+  const retry = String(60 - new Date().getUTCSeconds());
+  const tooMany = (msg: string, limit: number) =>
+    apiJson({ error: `${msg} Try again in ${retry} seconds.`, retry_after_seconds: Number(retry) }, 429, {
+      "Retry-After": retry,
+      "X-RateLimit-Limit": String(limit),
+      "X-RateLimit-Remaining": "0",
+    });
+  const { data: hits } = await supabaseAdmin.rpc("api_rate_hit" as never, { _key_id: keyId } as never);
+  if (typeof hits === "number" && hits > API_RATE_LIMIT_PER_MIN) {
+    return tooMany(`Too many requests. Limit is ${API_RATE_LIMIT_PER_MIN} per minute per key.`, API_RATE_LIMIT_PER_MIN);
+  }
+  const { data: storeHits } = await supabaseAdmin.rpc("api_store_rate_hit" as never, { _store_id: storeId } as never);
+  if (typeof storeHits === "number" && storeHits > API_STORE_RATE_LIMIT_PER_MIN) {
+    return tooMany(`Too many requests. Limit is ${API_STORE_RATE_LIMIT_PER_MIN} per minute per store across all keys.`, API_STORE_RATE_LIMIT_PER_MIN);
+  }
+  return null;
 }

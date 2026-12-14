@@ -81,6 +81,7 @@ export const createStoreInvoice = createServerFn({ method: "POST" })
       const { sendInvoiceEmail } = await import("@/lib/store-invoices.server");
       const res = await sendInvoiceEmail(data.buyer_email!, {
         invoiceId: inserted.id,
+        storeId: store.id,
         storeName: store.name,
         amount: data.amount,
         currency,
@@ -136,6 +137,7 @@ export const resendStoreInvoice = createServerFn({ method: "POST" })
     const { sendInvoiceEmail } = await import("@/lib/store-invoices.server");
     const res = await sendInvoiceEmail(to, {
       invoiceId: inv.id,
+      storeId: inv.store_id,
       storeName: store.name,
       amount: Number(inv.fiat_amount),
       currency: inv.fiat_currency,

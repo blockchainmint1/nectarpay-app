@@ -54,6 +54,9 @@ async function authenticate(request: Request) {
       ),
     };
   }
+  const { enforceApiRateLimits } = await import("@/lib/api-key-auth.server");
+  const limited = await enforceApiRateLimits(supabaseAdmin, keyRow.id, keyRow.store_id);
+  if (limited) return { error: limited };
   return { keyRow, supabaseAdmin };
 }
 
@@ -83,6 +86,10 @@ export const Route = createFileRoute("/api/public/v1/lookup")({
           const invoiceId = (url.searchParams.get("invoice_id") || "").trim();
           const orderId = (url.searchParams.get("order_id") || "").trim();
 
+          // Transaction ids are hex hashes; anything else (e.g. "%" wildcards) is refused before querying.
+          if (txid && !/^(0x)?[0-9a-fA-F]{64}$/.test(txid)) {
+            return json({ error: "txid must be a 64-character hex transaction hash." }, 400);
+          }
           if (!address && !txid && !invoiceId && !orderId) {
             return json(
               { error: "Provide one of: address, txid, invoice_id, order_id." },

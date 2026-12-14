@@ -54,6 +54,7 @@ export const Route = createFileRoute("/api/public/v1/invoices/$id/email")({
           const { sendInvoiceEmail } = await import("@/lib/store-invoices.server");
           const res = await sendInvoiceEmail(to, {
             invoiceId: inv.id,
+            storeId: inv.store_id,
             storeName,
             amount: Number(inv.fiat_amount),
             currency: inv.fiat_currency,
@@ -61,7 +62,10 @@ export const Route = createFileRoute("/api/public/v1/invoices/$id/email")({
             expiresAt,
             reminder: (inv.email_send_count ?? 0) > 0,
           });
-          if (!res.ok) return apiJson({ error: res.error ?? "Could not send email." }, 502);
+          if (!res.ok) {
+            const capped = (res.error ?? "").includes("limit of");
+            return apiJson({ error: res.error ?? "Could not send email." }, capped ? 429 : 502);
+          }
 
           const sentAt = new Date().toISOString();
           await supabaseAdmin

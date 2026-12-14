@@ -41,6 +41,9 @@ async function authenticate(request: Request) {
   if (!keyRow || keyRow.revoked_at || keyRow.secret_hash !== keyHash) {
     return { error: json({ error: "Invalid API key. Keys authenticate only against https://app.nectar-pay.com — check your API base URL.", api_base: "https://app.nectar-pay.com" }, 401) };
   }
+  const { enforceApiRateLimits } = await import("@/lib/api-key-auth.server");
+  const limited = await enforceApiRateLimits(supabaseAdmin, keyRow.id, keyRow.store_id);
+  if (limited) return { error: limited };
   return { keyRow, supabaseAdmin };
 }
 

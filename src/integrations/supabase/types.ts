@@ -330,6 +330,25 @@ export type Database = {
         }
         Relationships: []
       }
+      api_store_rate_counters: {
+        Row: {
+          hits: number
+          store_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          hits?: number
+          store_id: string
+          window_start: string
+        }
+        Update: {
+          hits?: number
+          store_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       blocked_email_domains: {
         Row: {
           created_at: string
@@ -1180,6 +1199,28 @@ export type Database = {
         Update: {
           nonce?: string
           used_at?: string
+        }
+        Relationships: []
+      }
+      invoice_email_daily: {
+        Row: {
+          alerted: boolean
+          day: string
+          sent: number
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alerted?: boolean
+          day: string
+          sent?: number
+          store_id: string
+        }
+        Update: {
+          alerted?: boolean
+          day?: string
+          sent?: number
+          store_id?: string
         }
         Relationships: []
       }
@@ -3654,6 +3695,7 @@ export type Database = {
         Returns: string
       }
       api_rate_hit: { Args: { _key_id: string }; Returns: number }
+      api_store_rate_hit: { Args: { _store_id: string }; Returns: number }
       apply_nectargive_snapshot: {
         Args: { _approved?: boolean; _snapshot: Json }
         Returns: Json
@@ -3730,6 +3772,14 @@ export type Database = {
         Returns: boolean
       }
       increment_affiliate_click: { Args: { _code: string }; Returns: undefined }
+      invoice_email_quota_hit: {
+        Args: { _store_id: string }
+        Returns: {
+          allowed: boolean
+          cap: number
+          first_refusal: boolean
+        }[]
+      }
       is_subscription_active: { Args: { _user_id: string }; Returns: boolean }
       mfa_ok: { Args: Record<PropertyKey, never>; Returns: boolean }
       next_txc_deposit_index: {
