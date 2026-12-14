@@ -1,3 +1,4 @@
+import { activeStores } from "@/lib/active-stores";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/exports")({
-  head: () => ({ meta: [{ title: "Exports · Nectar.Pay" }] }),
+  head: () => ({ meta: [{ title: "Exports · Nectar.Pay" }, { name: "description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:title", content: "Exports · Nectar.Pay" }, { property: "og:description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: ExportsPage,
 });
 
@@ -50,7 +51,7 @@ function ExportsPage() {
   const { data: stores } = useQuery({
     queryKey: ["stores-for-export"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("stores").select("id, name").order("name");
+      const { data, error } = await activeStores(supabase.from("stores").select("id, name")).order("name");
       if (error) throw error;
       return data;
     },

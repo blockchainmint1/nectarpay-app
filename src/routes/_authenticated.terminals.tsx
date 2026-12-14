@@ -1,3 +1,4 @@
+import { activeStores } from "@/lib/active-stores";
 // /terminals — aggregated terminals view across all the user's stores.
 // Pair new devices here (pick a store), or jump into per-store management.
 
@@ -24,7 +25,7 @@ import { createPairingCode, revokeTerminal } from "@/lib/terminals.functions";
 import { qrToDataURL } from "@/lib/qr";
 
 export const Route = createFileRoute("/_authenticated/terminals")({
-  head: () => ({ meta: [{ title: "Terminals · Nectar.Pay" }] }),
+  head: () => ({ meta: [{ title: "Terminals · Nectar.Pay" }, { name: "description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:title", content: "Terminals · Nectar.Pay" }, { property: "og:description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: TerminalsAggregatePage,
 });
 
@@ -45,9 +46,9 @@ function TerminalsAggregatePage() {
   const storesQ = useQuery({
     queryKey: ["stores-for-terminals", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await activeStores(supabase
         .from("stores")
-        .select("id, name")
+        .select("id, name"))
         .order("name", { ascending: true });
       if (error) throw error;
       return data ?? [];

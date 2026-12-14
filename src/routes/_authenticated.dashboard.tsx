@@ -1,3 +1,4 @@
+import { activeStores } from "@/lib/active-stores";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Store, Plus, ArrowRight } from "lucide-react";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { TransactionsTable } from "@/components/dashboard/transactions-table";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard · Nectar.Pay" }] }),
+  head: () => ({ meta: [{ title: "Dashboard · Nectar.Pay" }, { name: "description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:title", content: "Dashboard · Nectar.Pay" }, { property: "og:description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: DashboardPage,
 });
 
@@ -18,9 +19,9 @@ function DashboardPage() {
   const { data: stores, isLoading } = useQuery({
     queryKey: ["stores", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await activeStores(supabase
         .from("stores")
-        .select("id, name, website, fiat_currency, created_at")
+        .select("id, name, website, fiat_currency, created_at"))
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;

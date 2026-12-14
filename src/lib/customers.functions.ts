@@ -1,10 +1,11 @@
+import { activeStores } from "@/lib/active-stores";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { aggregateCustomers, customerContactSchema, type CustomerSale, type CustomerConsent } from "./customers";
 
 export const getCustomers = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const { data: stores, error } = await context.supabase.from("stores").select("id, name").order("name");
+  const { data: stores, error } = await activeStores(context.supabase.from("stores").select("id, name")).order("name");
   if (error) throw new Error("Could not load stores.");
   const sales: CustomerSale[] = [];
   for (let start = 0; ; start += 1000) {

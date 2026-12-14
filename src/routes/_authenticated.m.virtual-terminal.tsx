@@ -1,3 +1,4 @@
+import { activeStores } from "@/lib/active-stores";
 // /m/virtual-terminal — merchant enters an amount and gets a QR + share
 // link the customer can pay from any wallet. No card, no NFC, no printer.
 // Reuses the existing invoice + on-chain watcher infra.
@@ -22,7 +23,7 @@ import {
 export const Route = createFileRoute("/_authenticated/m/virtual-terminal")({
   head: () => ({
     meta: [
-      { title: "Virtual Terminal · NectarPay" },
+      { title: "Virtual Terminal · NectarPay" }, { name: "description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:title", content: "Virtual Terminal · NectarPay" }, { property: "og:description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
       { name: "viewport", content: "width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" },
       { name: "theme-color", content: "#0D1B33" },
       { name: "robots", content: "noindex" },
@@ -41,9 +42,9 @@ function VirtualTerminal() {
   const { data: stores } = useQuery({
     queryKey: ["m", "stores", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await activeStores(supabase
         .from("stores")
-        .select("id, name, fiat_currency")
+        .select("id, name, fiat_currency"))
         .eq("owner_id", user!.id)
         .order("created_at", { ascending: true });
       if (error) throw error;

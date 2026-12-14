@@ -1,5 +1,10 @@
 # Roadmap
 
+## Hide disabled probe stores (Dec 14)
+- [x] Exclude closed stores from Stores, Overview, phone store selectors, terminal pairing, report/export/customer selectors and Admin Give participation; preserve account closure history and administrative audit reads. No data or permission changes.
+- [x] Verify Bobby's Stores and Overview in the running preview; all 372 regression tests pass. Prepare auditor handoff with final commit.
+- [ ] Publish after independent auditor approval; production store lists still use the previous version until then.
+
 ## NectarGive institution sync (Dec 10)
 - [x] Trace Chad's rejected signed updates: the original partner row was replaced in Admin, but the intake still required the deleted ID. Accept Chad's original signed contract ID and the current admin wallet ID, resolved through the single active NectarGive wallet domain and authenticated with its current secret; ambiguous, inactive, wrong-domain and missing-key configurations remain rejected.
 - [x] Verify 341 regression tests, a clean build, and invalid-signature 401s through both accepted IDs.

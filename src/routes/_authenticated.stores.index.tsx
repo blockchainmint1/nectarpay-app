@@ -1,3 +1,4 @@
+import { activeStores } from "@/lib/active-stores";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Store } from "lucide-react";
@@ -7,7 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/stores/")({
-  head: () => ({ meta: [{ title: "Stores · Nectar.Pay" }] }),
+  head: () => ({ meta: [{ title: "Stores · Nectar.Pay" }, { name: "description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:title", content: "Stores · Nectar.Pay" }, { property: "og:description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: StoresIndex,
 });
 
@@ -16,9 +17,9 @@ function StoresIndex() {
   const { data, isLoading } = useQuery({
     queryKey: ["stores", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await activeStores(supabase
         .from("stores")
-        .select("id, url_slug, name, website, fiat_currency, created_at, owner_id")
+        .select("id, url_slug, name, website, fiat_currency, created_at, owner_id"))
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;

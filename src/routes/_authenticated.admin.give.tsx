@@ -1,3 +1,4 @@
+import { activeStores } from "@/lib/active-stores";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/admin/give")({
   component: AdminGive,
   head: () => ({
     meta: [
-      { title: "Wallets & Give · NectarPay Admin" },
+      { title: "Wallets & Give · NectarPay Admin" }, { name: "description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:title", content: "Wallets & Give · NectarPay Admin" }, { property: "og:description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
       { name: "description", content: "Approved tap-card wallets and approved eGiving donation recipients." },
       { property: "og:title", content: "Wallets & Give · NectarPay Admin" },
       { property: "og:description", content: "Manage approved wallets and donation recipients for eGiving." },
@@ -435,7 +436,7 @@ function MerchantsSection() {
   const q = useQuery({
     queryKey: ["admin", "egiving-merchants"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("stores").select("id, name, egiving_enabled").order("name");
+      const { data, error } = await activeStores(supabase.from("stores").select("id, name, egiving_enabled")).order("name");
       if (error) throw error;
       return data;
     },

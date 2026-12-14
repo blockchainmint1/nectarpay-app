@@ -1,3 +1,4 @@
+import { activeStores } from "@/lib/active-stores";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarRange, Link2, Store } from "lucide-react";
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
   validateSearch: validateReportSearch,
   head: () => ({
     meta: [
-      { title: "Reports · Nectar-PAY" },
+      { title: "Reports · Nectar-PAY" }, { name: "description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:title", content: "Reports · Nectar-PAY" }, { property: "og:description", content: "Manage active stores in NectarPay. Closed stores stay preserved in account and administrative history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content: "Sales, payment method, settlement and tax reports for your Nectar-PAY stores.",
@@ -63,7 +64,7 @@ function ReportsLayout() {
   const { data: stores } = useQuery({
     queryKey: ["reports-stores"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("stores").select("id, name").order("name");
+      const { data, error } = await activeStores(supabase.from("stores").select("id, name")).order("name");
       if (error) throw error;
       return data ?? [];
     },
