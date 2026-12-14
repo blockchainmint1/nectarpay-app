@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { getPublicTerminal, createPublicTerminalInvoice } from "@/lib/public-terminal.functions";
 import { Button } from "@/components/ui/button";
+import { publicAmountAllowed } from "@/lib/checkout-safety";
 
 const searchSchema = z.object({
   amount: z.coerce.number().positive().optional(),
@@ -149,7 +150,7 @@ function PaymentLinkPage() {
       <div className="mt-auto pt-6">
         <Button
           className="h-14 w-full text-base"
-          disabled={value < terminal.min_amount || value > terminal.max_amount || busy}
+          disabled={!publicAmountAllowed(value, terminal) || busy}
           onClick={() => start(value)}
         >
           {busy ? "Starting…" : `${terminal.cta_label} ${value > 0 ? fmt(value) : ""}`.trim()}

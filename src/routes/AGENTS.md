@@ -1,3 +1,6 @@
 # src/routes rules
 - Everyday store lists/selectors use src/lib/active-stores.ts on the caller's existing query; account closure history and admin audit reads remain unfiltered. Why: hide closed probe stores without erasing evidence or changing access permissions.
 - Any route whose `loader` or `beforeLoad` reads the browser Supabase session must set `ssr: false` (as `_authenticated.admin.tsx` does). Why: the server render has no session, so the guard's redirect fires and an address-bar open or refresh of that page bounces the user to Overview instead of the page they asked for.
+
+- Public payment decisions share src/lib/checkout-safety.ts; fixed presets are enforced server-side, paid receipts cannot acquire a first email, and basic screening cannot satisfy advanced policy or pass inconclusive checks. Why: browser fields must not authorize a price, private receipt, or verification result.
+- Selection and clearing fail closed on transaction lookup and condition final writes on open, unexpired, unchanged payment choices; advanced screening handoff is disabled until verified provider sessions exist. Why: prevent false screening and stale checkout mutations without removing guest checkout.

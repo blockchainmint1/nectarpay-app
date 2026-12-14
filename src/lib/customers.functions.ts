@@ -1,3 +1,4 @@
+import { assertCheckoutContactAllowed } from "./checkout-safety";
 import { activeStores } from "@/lib/active-stores";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -30,12 +31,13 @@ export const saveCheckoutContact = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: invoice, error } = await supabaseAdmin.from("invoices").select("id, store_id, status, expires_at, customer_email, buyer_email").eq("id", data.invoiceId).maybeSingle();
     if (error || !invoice) throw new Error("Invoice not found.");
-    const paid = ["confirmed", "overpaid"].includes(invoice.status);
-    if (!paid && (!["pending", "detected", "underpaid"].includes(invoice.status) || Date.parse(invoice.expires_at) < Date.now())) throw new Error("This invoice is closed.");
-    if (invoice.customer_email && invoice.customer_email.toLowerCase() !== data.email) throw new Error("A receipt email has already been saved for this invoice.");
-    if (invoice.buyer_email && invoice.buyer_email.toLowerCase() !== data.email) throw new Error("Use the email associated with this invoice.");
+    const paid = assertCheckoutContactAllowed(invoice, data.email);
     if (!invoice.customer_email) {
-      const { data: updated, error: updateError } = await supabaseAdmin.from("invoices").update({ customer_email: data.email }).eq("id", invoice.id).is("customer_email", null).select("id");
+      let update = supabaseAdmin.from("invoices").update({ customer_email: data.email })
+        .eq("id", invoice.id).is("customer_email", null).eq("status", invoice.status);
+      if (!paid) update = update.gt("expires_at", new Date().toISOString());
+      update = invoice.buyer_email === null ? update.is("buyer_email", null) : update.eq("buyer_email", invoice.buyer_email);
+      const { data: updated, error: updateError } = await update.select("id");
       if (updateError || !updated?.length) throw new Error("Could not save receipt email. Please reload and try again.");
     }
     const { recordCustomerConsent } = await import("./customer-consent.server");

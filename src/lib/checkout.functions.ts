@@ -3,6 +3,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { assertNoInvoicePayments } from "./invoice-payment-safety";
 
 const InputSchema = z.object({ id: z.string().min(4).max(64) });
 
@@ -52,7 +53,7 @@ export const clearInvoiceChain = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: inv, error } = await supabaseAdmin
       .from("invoices")
-      .select("id, status, expires_at")
+      .select("id, status, expires_at, chain, token_symbol")
       .eq("id", data.id)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -64,14 +65,12 @@ export const clearInvoiceChain = createServerFn({ method: "POST" })
     if (new Date(inv.expires_at).getTime() < Date.now()) {
       throw new Error("Invoice has expired.");
     }
-    const { count } = await supabaseAdmin
+    const activity = await supabaseAdmin
       .from("transactions")
       .select("id", { count: "exact", head: true })
       .eq("invoice_id", inv.id);
-    if ((count ?? 0) > 0) {
-      throw new Error("A payment has already been detected — option can't be changed.");
-    }
-    const { error: updErr } = await supabaseAdmin
+    assertNoInvoicePayments(activity);
+    let update = supabaseAdmin
       .from("invoices")
       .update({
         chain: null,
@@ -82,7 +81,10 @@ export const clearInvoiceChain = createServerFn({ method: "POST" })
         derivation_index: null,
         address_index: null,
       })
-      .eq("id", inv.id);
-    if (updErr) throw new Error(updErr.message);
+      .eq("id", inv.id).eq("status", "pending").gt("expires_at", new Date().toISOString());
+    update = inv.chain === null ? update.is("chain", null) : update.eq("chain", inv.chain);
+    update = inv.token_symbol === null ? update.is("token_symbol", null) : update.eq("token_symbol", inv.token_symbol);
+    const { data: updated, error: updErr } = await update.select("id");
+    if (updErr || !updated?.length) throw new Error("Invoice changed during selection. Please reload.");
     return { ok: true as const };
   });

@@ -7,6 +7,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { basicScreeningStatus, effectiveScreeningLevel } from "./checkout-safety";
 
 // OFAC / comprehensively-sanctioned country ISO-3166-1 alpha-2 codes.
 const SANCTIONED_COUNTRIES = new Set([
@@ -44,11 +46,7 @@ export const getInvoiceKycRequirement = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!store) return { found: false as const };
 
-    // Resolve effective level: per-invoice override wins; threshold can lift "none" to required.
-    let level = inv.kyc_level_override ?? store.kyc_level;
-    if (level === "none" && store.kyc_threshold_usd && Number(inv.fiat_amount) >= Number(store.kyc_threshold_usd)) {
-      level = store.kyc_level === "none" ? "basic" : store.kyc_level;
-    }
+    const level = effectiveScreeningLevel(inv, store);
 
     return {
       found: true as const,
@@ -73,16 +71,12 @@ const BasicInput = z.object({
 export const runBasicKyc = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => BasicInput.parse(d))
   .handler(async ({ data, context }) => {
-    const headers = (context as unknown as { request?: Request })?.request?.headers;
-    const ip =
-      headers?.get("cf-connecting-ip") ||
-      headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      null;
+    const ip = getRequestHeader("cf-connecting-ip") ?? null;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: inv } = await supabaseAdmin
       .from("invoices")
-      .select("id, store_id, status, expires_at, kyc_status")
+      .select("id, store_id, status, expires_at, kyc_status, kyc_level_override, fiat_amount")
       .eq("id", data.invoiceId)
       .maybeSingle();
     if (!inv) throw new Error("Invoice not found");
@@ -95,21 +89,23 @@ export const runBasicKyc = createServerFn({ method: "POST" })
 
     const { data: store } = await supabaseAdmin
       .from("stores")
-      .select("kyc_basic_checks, kyc_basic_require_email")
+      .select("kyc_level, kyc_threshold_usd, kyc_basic_checks, kyc_basic_require_email")
       .eq("id", inv.store_id)
       .maybeSingle();
-    const checks: string[] = store?.kyc_basic_checks ?? ["sanctions", "risk", "geo"];
+    if (!store) throw new Error("Merchant screening settings unavailable.");
+    if (effectiveScreeningLevel(inv, store) !== "basic") throw new Error("Basic screening cannot satisfy this invoice’s verification policy.");
+    const checks: string[] = store.kyc_basic_checks ?? ["sanctions", "risk", "geo"];
 
     // 1. Sanctions screen (Chainalysis free public API)
     let sanctionsFlag: boolean | null = null;
     if (checks.includes("sanctions") && data.walletAddress) {
       try {
-        const res = await fetch(`https://public.chainalysis.com/api/v1/address/${data.walletAddress}`, {
+        const res = await fetch(`https://public.chainalysis.com/api/v1/address/${encodeURIComponent(data.walletAddress)}`, {
           headers: { Accept: "application/json" },
         });
         if (res.ok) {
           const json = (await res.json()) as { identifications?: unknown[] };
-          sanctionsFlag = Array.isArray(json.identifications) && json.identifications.length > 0;
+          sanctionsFlag = Array.isArray(json.identifications) ? json.identifications.length > 0 : null;
         }
       } catch { /* ignore network error; treat as inconclusive */ }
     }
@@ -119,21 +115,21 @@ export const runBasicKyc = createServerFn({ method: "POST" })
     let riskLabel: string | null = null;
     if (checks.includes("risk") && data.walletAddress) {
       try {
-        const url = `https://api.gopluslabs.io/api/v1/address_security/${data.walletAddress}?chain_id=1`;
+        const url = `https://api.gopluslabs.io/api/v1/address_security/${encodeURIComponent(data.walletAddress)}?chain_id=1`;
         const res = await fetch(url, { headers: { Accept: "application/json" } });
         if (res.ok) {
-          const json = (await res.json()) as { result?: Record<string, string> };
+          const json = (await res.json()) as { code?: number; result?: Record<string, string> };
           const flags = json.result ?? {};
           // Sum of "1" values across known risk fields → simple 0-100ish score.
           const risky = Object.entries(flags).filter(([, v]) => v === "1");
-          riskScore = Math.min(100, risky.length * 20);
+          if (json.code === 1 && Object.keys(flags).length > 0) riskScore = Math.min(100, risky.length * 20);
           if (risky.length > 0) riskLabel = risky.map(([k]) => k).slice(0, 3).join(", ");
         }
       } catch { /* ignore */ }
     }
 
     // 3. Geo block (best-effort via Cloudflare header or ipapi.co fallback)
-    let countryCode: string | null = headers?.get("cf-ipcountry") ?? null;
+    let countryCode: string | null = getRequestHeader("cf-ipcountry")?.toUpperCase() ?? null;
     let ipBlocked = false;
     if (checks.includes("geo")) {
       if (!countryCode && ip) {
@@ -145,15 +141,10 @@ export const runBasicKyc = createServerFn({ method: "POST" })
       if (countryCode && SANCTIONED_COUNTRIES.has(countryCode)) ipBlocked = true;
     }
 
-    const passed =
-      sanctionsFlag !== true &&
-      (riskScore == null || riskScore < 60) &&
-      !ipBlocked &&
-      (!store?.kyc_basic_require_email || !!data.email);
+    const status = basicScreeningStatus({ checks, ...(data.walletAddress ? { walletAddress: data.walletAddress } : {}), ...(data.email ? { email: data.email } : {}),
+      requireEmail: store.kyc_basic_require_email, sanctionsFlag, riskScore, countryCode, ipBlocked });
 
-    const status = passed ? "passed" : "failed";
-
-    await supabaseAdmin.from("kyc_verifications").insert({
+    const { error: auditError } = await supabaseAdmin.from("kyc_verifications").insert({
       invoice_id: inv.id,
       level: "basic",
       provider: "none",
@@ -164,16 +155,15 @@ export const runBasicKyc = createServerFn({ method: "POST" })
       risk_label: riskLabel,
       country_code: countryCode,
       ip_blocked: ipBlocked,
-      email_verified: data.email ? true : null,
+      email_verified: null,
     });
 
-    await supabaseAdmin
-      .from("invoices")
-      .update({
-        kyc_status: status,
-        ...(data.email ? { buyer_email: data.email } : {}),
-      })
-      .eq("id", inv.id);
+    if (auditError) throw new Error("Could not record verification.");
+    let update = supabaseAdmin.from("invoices").update({ kyc_status: status })
+      .eq("id", inv.id).eq("status", "pending").gt("expires_at", new Date().toISOString());
+    update = inv.kyc_status === null ? update.is("kyc_status", null) : update.eq("kyc_status", inv.kyc_status);
+    const { data: updated, error: updateError } = await update.select("id");
+    if (updateError || !updated?.length) throw new Error("Invoice changed during verification. Please reload.");
 
     return {
       status,
@@ -186,84 +176,21 @@ export const runBasicKyc = createServerFn({ method: "POST" })
         sanctionsFlag === true ? "Wallet appears on a sanctions list." : null,
         riskScore != null && riskScore >= 60 ? `Wallet risk score ${riskScore}/100 (${riskLabel}).` : null,
         ipBlocked ? `Payments from ${countryCode} are blocked by this merchant.` : null,
-        store?.kyc_basic_require_email && !data.email ? "Email required." : null,
+        store.kyc_basic_require_email && !data.email ? "Email required." : null,
+        status === "pending" ? "Verification is incomplete. Required checks must finish successfully; please retry." : null,
       ].filter(Boolean) as string[],
     };
   });
 
 // ---------- Public: advanced KYC handoff (BYO provider) ----------
 //
-// We never see the buyer's documents. We create a session at the merchant's
-// configured provider using the merchant's own API key and return a redirect URL.
-// The provider runs the flow on their domain; on completion the buyer is sent
-// back with a reference ID we store as proof of pass/fail.
-
+// Provider integration is incomplete. Fail without reading keys, creating
+// references, writing screening state, or sending a shopper to a stub URL.
 const AdvancedInput = z.object({ invoiceId: z.string().min(8), returnUrl: z.string().url() });
-
 export const startAdvancedKyc = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => AdvancedInput.parse(d))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: inv } = await supabaseAdmin
-      .from("invoices")
-      .select("id, store_id, status, expires_at, kyc_status")
-      .eq("id", data.invoiceId)
-      .maybeSingle();
-    if (!inv) throw new Error("Invoice not found");
-    // Only an open, unexpired sale that hasn't already passed screening can be
-    // (re)checked — a decided result can't be overwritten by someone else.
-    if (inv.status !== "pending" || new Date(inv.expires_at).getTime() < Date.now()) {
-      throw new Error("This invoice is no longer open.");
-    }
-    if (inv.kyc_status === "passed") throw new Error("Verification already completed.");
-    const { data: store } = await supabaseAdmin
-      .from("stores")
-      .select("kyc_advanced_provider, kyc_advanced_api_key, kyc_advanced_app_token")
-      .eq("id", inv.store_id)
-      .maybeSingle();
-    if (!store || store.kyc_advanced_provider === "none") {
-      throw new Error("Merchant has not configured an advanced KYC provider.");
-    }
-    if (!store.kyc_advanced_api_key) {
-      throw new Error("Merchant KYC provider key is missing.");
-    }
-
-    // Provider adapters. Each returns { redirectUrl, reference }.
-    // For now we stub a hosted-flow redirect using the provider's standard
-    // patterns; live API session creation can be plugged in per-provider.
-    const ref = `${inv.id}-${Date.now()}`;
-    let redirectUrl = "";
-    switch (store.kyc_advanced_provider) {
-      case "didit":
-        // Didit hosted: https://verify.didit.me/?session_id=...
-        redirectUrl = `https://verify.didit.me/?app_id=${encodeURIComponent(store.kyc_advanced_app_token ?? "")}&reference=${ref}&return_url=${encodeURIComponent(data.returnUrl)}`;
-        break;
-      case "sumsub":
-        redirectUrl = `https://in.sumsub.com/idensic/l/#/${encodeURIComponent(store.kyc_advanced_app_token ?? "")}?externalUserId=${ref}&returnUrl=${encodeURIComponent(data.returnUrl)}`;
-        break;
-      case "persona":
-        redirectUrl = `https://withpersona.com/verify?template-id=${encodeURIComponent(store.kyc_advanced_app_token ?? "")}&reference-id=${ref}&redirect-uri=${encodeURIComponent(data.returnUrl)}`;
-        break;
-      case "veriff":
-        redirectUrl = `https://magic.veriff.me/v/${encodeURIComponent(store.kyc_advanced_app_token ?? "")}?vendorData=${ref}&callback=${encodeURIComponent(data.returnUrl)}`;
-        break;
-      default:
-        throw new Error("Unsupported provider");
-    }
-
-    await supabaseAdmin.from("kyc_verifications").insert({
-      invoice_id: inv.id,
-      level: "advanced",
-      provider: store.kyc_advanced_provider,
-      status: "pending",
-      reference: ref,
-    });
-    await supabaseAdmin
-      .from("invoices")
-      .update({ kyc_status: "pending", kyc_reference: ref })
-      .eq("id", inv.id);
-
-    return { redirectUrl, reference: ref };
+  .handler(async (): Promise<{ redirectUrl: string; reference: string }> => {
+    throw new Error("Advanced identity verification is not available yet. Please contact the merchant.");
   });
 
 // ---------- Authenticated: store KYC settings ----------

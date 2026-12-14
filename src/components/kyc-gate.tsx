@@ -1,10 +1,9 @@
-import { safeHttpUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ShieldCheck, ShieldAlert, Loader2, ExternalLink } from "lucide-react";
+import { ShieldCheck, ShieldAlert, Loader2 } from "lucide-react";
 
-import { getInvoiceKycRequirement, runBasicKyc, startAdvancedKyc } from "@/lib/kyc.functions";
+import { getInvoiceKycRequirement, runBasicKyc } from "@/lib/kyc.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +19,6 @@ export function KycGate({
 }) {
   const getReq = useServerFn(getInvoiceKycRequirement);
   const runBasic = useServerFn(runBasicKyc);
-  const startAdv = useServerFn(startAdvancedKyc);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["kyc-req", invoiceId],
@@ -33,7 +31,7 @@ export function KycGate({
   const [reasons, setReasons] = useState<string[]>([]);
 
   if (isLoading || !data || !data.found) return null;
-  if (data.level === "none" || data.status === "passed") {
+  if (data.level === "none" || (data.level === "basic" && data.status === "passed")) {
     // Either no KYC required, or already passed — allow checkout.
     if (data.status === "passed") onPassed();
     return null;
@@ -56,21 +54,6 @@ export function KycGate({
     } catch (err) {
       setReasons([err instanceof Error ? err.message : "Verification failed."]);
     } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onAdvancedStart() {
-    setBusy(true);
-    try {
-      const res = await startAdv({
-        data: { invoiceId, returnUrl: window.location.href },
-      });
-      const next = safeHttpUrl(res.redirectUrl);
-      if (!next) throw new Error("Could not start verification.");
-      window.location.assign(next);
-    } catch (err) {
-      setReasons([err instanceof Error ? err.message : "Could not start verification."]);
       setBusy(false);
     }
   }
@@ -119,13 +102,8 @@ export function KycGate({
           ) : (
             <div className="mt-4">
               <p className="text-xs text-muted-foreground">
-                You'll be redirected to <span className="font-medium">{data.providerLabel}</span> to verify.
-                Documents stay with them — Nectar.Pay only receives pass/fail.
+                Advanced identity verification is not available yet. Please contact the merchant before paying if verification is required.
               </p>
-              <Button onClick={onAdvancedStart} size="sm" disabled={busy} className="mt-3">
-                {busy ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <ExternalLink className="mr-2 h-3 w-3" />}
-                Continue to {data.providerLabel}
-              </Button>
             </div>
           )}
 

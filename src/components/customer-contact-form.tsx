@@ -17,6 +17,7 @@ export function CustomerContactForm({ invoiceId, storeName, paid }: { invoiceId:
   const [error, setError] = useState("");
   return <section className="border-t border-border pt-5">
     <h2 className="flex items-center gap-2 text-base font-medium"><Mail className="size-4 text-primary" /> Email receipt</h2>
+    <p className="mt-2 text-xs text-muted-foreground">Save your email before paying. After payment, receipts can only go to an email already associated with this sale.</p>
     {saved ? <p role="status" className="mt-3 flex items-center gap-2 text-sm text-success"><Check className="size-4" />{paid ? "Receipt sent." : "Your receipt will be sent after payment."}{optedIn ? ` You’re signed up for ${storeName} updates.` : ""}</p> :
       <form className="mt-3 space-y-3" onSubmit={async event => {
         event.preventDefault(); setBusy(true); setError("");

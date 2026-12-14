@@ -1,3 +1,4 @@
+import { assertNoInvoicePayments } from "./invoice-payment-safety";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { VALID_CHAIN_SET } from "@/lib/chains/networks";
 import { EGIVING_DISCOUNT_PCT, EGIVING_PROGRAM_ADDRESS } from "@/lib/egiving";
@@ -271,14 +272,12 @@ export async function selectPublicInvoiceChain(data: { id: string; option: strin
     }
 
     // Allow switching networks/tokens before any on-chain payment has been seen.
-    if (inv.chain) {
-      const { count } = await supabaseAdmin
+    {
+      const activity = await supabaseAdmin
         .from("transactions")
         .select("id", { count: "exact", head: true })
         .eq("invoice_id", inv.id);
-      if ((count ?? 0) > 0) {
-        throw new Error("A payment has already been detected — option can't be changed.");
-      }
+      assertNoInvoicePayments(activity);
       if (inv.chain === chain && (inv.token_symbol ?? null) === tokenSymbol) {
         return { ok: true as const };
       }
@@ -294,7 +293,7 @@ export async function selectPublicInvoiceChain(data: { id: string; option: strin
         tokenSymbol,
         inv.id,
       );
-      ({ error: updErr } = await supabaseAdmin
+      let update = supabaseAdmin
         .from("invoices")
         .update({
           chain: chain as never,
@@ -305,7 +304,12 @@ export async function selectPublicInvoiceChain(data: { id: string; option: strin
           derivation_index: derived.index,
           address_index: derived.index,
         })
-        .eq("id", inv.id));
+        .eq("id", inv.id).eq("status", "pending").gt("expires_at", new Date().toISOString());
+      update = inv.chain === null ? update.is("chain", null) : update.eq("chain", inv.chain);
+      update = inv.token_symbol === null ? update.is("token_symbol", null) : update.eq("token_symbol", inv.token_symbol);
+      const result = await update.select("id");
+      updErr = result.error;
+      if (!updErr && !result.data?.length) throw new Error("Invoice changed during selection. Please reload.");
       if (!isOpenAmountCollision(updErr)) break;
     }
     if (updErr) throw new Error(updErr.message);

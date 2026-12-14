@@ -11,6 +11,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { publicAmountAllowed } from "./checkout-safety";
 
 const SlugInput = z.object({ slug: z.string().min(2).max(64) });
 
@@ -67,7 +68,7 @@ export const createPublicTerminalInvoice = createServerFn({ method: "POST" })
 
     const { data: t, error } = await supabaseAdmin
       .from("public_terminals")
-      .select("id, store_id, active, min_amount, max_amount, currency, is_donation, title")
+      .select("id, store_id, active, min_amount, max_amount, currency, is_donation, title, allow_custom_amount, preset_amounts")
       .eq("slug", data.slug.toLowerCase())
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -77,6 +78,8 @@ export const createPublicTerminalInvoice = createServerFn({ method: "POST" })
     if (amount < Number(t.min_amount) || amount > Number(t.max_amount)) {
       throw new Error(`Amount must be between ${t.min_amount} and ${t.max_amount}.`);
     }
+
+    if (!publicAmountAllowed(data.amount, t)) throw new Error("Choose one of this payment link’s preset amounts.");
 
     const { data: store } = await supabaseAdmin
       .from("stores")

@@ -1,5 +1,12 @@
 # Roadmap
 
+## Serious-finding safeguards (Dec 14)
+- [x] Review all seven against current code and live guards; preserve intentional hidden Fast Start activation and shareable guest checkout.
+- [x] Enforce preset-only prices, reject false/inconclusive basic screening and basic-as-advanced downgrade, disable unfinished advanced handoff, refuse first receipt-email claims after payment, and fail closed on payment activity checks with conditional selection/clear writes.
+- [x] Verify 413 tests across 68 files, clean build, and simulated preview checks for fixed/custom pricing, receipt capture/consent and unavailable advanced verification; no live sales or emails.
+- [ ] Obtain independent auditor approval before publication of these safeguards.
+- [ ] Full shopper-authority redesign, mandatory-screening enforcement and verified advanced-provider integration need a separately reviewed design; no finding is silently dismissed.
+
 ## Turnstile signup protection (Dec 14)
 - [x] Confirm TURNSTILE_API is the public site key; keep TURNSTILE_SECRET private.
 - [x] Add robot check to both email-code entry points, fresh tokens per attempt, expiry/error refusal and retry.
