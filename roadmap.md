@@ -194,3 +194,11 @@
 - [x] Signed report outbox, retries, Monson's 4 Nov 26 sales queued
 - [ ] Waiting on Chad: report receiving address + confirm payload format
 - [ ] Publish, then set report address and verify Monson shows merchant details
+
+## Approved fake-account follow-up (Dec 14)
+- [x] Remove automatic email-based admin grants; preserve the three existing admins.
+- [x] Preserve 115 matched account records and 20 store records; ban all 115 accounts, disable all 20 stores, revoke remaining 4 keys and 5 terminals. Auth audit entries and analytics since Dec 4 returned no retained IP records; same-IP expansion could not be verified.
+- [x] Add three-per-recipient daily invoice cap, unconfirmed-owner lower cap and halfway admin warning; rollback-only database checks passed and all 366 app tests passed.
+- [x] Prepare auditor handoff with final commit; no publish before review.
+- [ ] Platform-wide email ceiling: waits on Bobby’s agreed limit.
+- [ ] Per-IP signup controls/CAPTCHA: no supported configuration tool confirmed; requires verification of available Lovable Cloud controls.

@@ -83,17 +83,23 @@ export async function sendInvoiceEmail(
   to: string,
   args: InvoiceEmailArgs,
 ): Promise<{ ok: boolean; error?: string }> {
-  // Daily per-store cap (50, or 10 for stores under a week old) so a throwaway
-  // store can't use our sender domain as a mail relay. Fails closed.
+  // Atomic store and recipient allowances; all sending paths fail closed.
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: quota, error: quotaErr } = await supabaseAdmin.rpc(
-    "invoice_email_quota_hit" as never,
-    { _store_id: args.storeId } as never,
+    "invoice_email_recipient_quota_hit",
+    { _store_id: args.storeId, _recipient: to },
   );
   const q = (Array.isArray(quota) ? quota[0] : quota) as
-    | { allowed: boolean; cap: number; first_refusal: boolean }
+    | { allowed: boolean; cap: number; first_refusal: boolean; first_warning: boolean; recipient_limited: boolean }
     | null;
   if (quotaErr || !q) return { ok: false, error: "Could not check today's email limit. Try again shortly." };
+  if (q.first_warning) {
+    await supabaseAdmin.from("security_events").insert({
+      kind: "invoice_email_cap_warning",
+      store_id: args.storeId,
+      detail: { cap: q.cap },
+    } as never);
+  }
   if (!q.allowed) {
     if (q.first_refusal) {
       await supabaseAdmin.from("security_events").insert({
@@ -104,7 +110,9 @@ export async function sendInvoiceEmail(
     }
     return {
       ok: false,
-      error: `This store has reached its limit of ${q.cap} invoice emails today. Share the payment link instead, or try again tomorrow.`,
+      error: q.recipient_limited
+        ? "This customer has already received three invoice emails from this store today. Share the payment link instead, or try again tomorrow."
+        : `This store has reached its limit of ${q.cap} invoice emails today. Share the payment link instead, or try again tomorrow.`,
     };
   }
   const { enqueueAppEmail } = await import("@/lib/email/enqueue.server");

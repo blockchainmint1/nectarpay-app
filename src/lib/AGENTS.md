@@ -1,4 +1,5 @@
 # src/lib rules
+- Platform admin grants must name a verified user's ID explicitly, never derive from an email allowlist or signup metadata. Why: public signup must never grant platform privileges.
 - Chain watcher and retired-network rules live in src/lib/chains/AGENTS.md.
 - Fast website prefill uses the linked Firecrawl gateway, public HTTPS DNS names only, and at most homepage plus same-origin contact page; suggestions fill blank fields and never establish ownership or consent. Why: reduce typing without trusting website content or making local arbitrary-URL requests.
 - Cold Storage Coin sticker invoices use a static TXC address, TSD only, one active checkout per address, a pre-checkout transaction snapshot, exact full-sale matching (including verified Give splits), and atomic sticker txid claims before recording or settlement. Why: a shared address must not miscredit concurrent or historical payments.
@@ -33,5 +34,5 @@
 - NectarGive institution-list updates (/api/public/partner/v1/institutions) and outbound give-sale reports both use the dedicated GIVE_RECIPIENT_UPDATE_KEY secret, never the wallet card_partners key; the partner ID header still must map to the active NectarGive partner. Why: the wallet key and the giving-site update key are separate credentials owned by different parties.
 
 - Every v1 API-key handler calls enforceApiRateLimits (per key and per store); stores hold at most 10 active keys (DB trigger). Why: extra keys or inline auth must not bypass limits.
-- sendInvoiceEmail requires storeId and enforces invoice_email_quota_hit (50/day, 10 for stores under 7 days; alert admins once). Why: invoice emails must not be a mail relay.
+- sendInvoiceEmail requires storeId and enforces atomic invoice_email_recipient_quota_hit (store/day and normalized recipient/day, lower store allowance for new stores or unconfirmed owners, once-per-day halfway and limit admin alerts). The legacy quota function is retained only until older deployments retire. Why: all sending paths must share relay protection without breaking the deployed app.
 - The v1 webhooks history never returns the remote server's reply body, only NectarPay's own notes. Why: the outbox must not become a public-host probe.

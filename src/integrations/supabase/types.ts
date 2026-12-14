@@ -1208,6 +1208,7 @@ export type Database = {
           day: string
           sent: number
           store_id: string
+          warning_alerted: boolean
         }
         ComputedFields: never
         Insert: {
@@ -1215,14 +1216,46 @@ export type Database = {
           day: string
           sent?: number
           store_id: string
+          warning_alerted?: boolean
         }
         Update: {
           alerted?: boolean
           day?: string
           sent?: number
           store_id?: string
+          warning_alerted?: boolean
         }
         Relationships: []
+      }
+      invoice_email_recipient_daily: {
+        Row: {
+          day: string
+          recipient_hash: string
+          sent: number
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          recipient_hash: string
+          sent?: number
+          store_id: string
+        }
+        Update: {
+          day?: string
+          recipient_hash?: string
+          sent?: number
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_email_recipient_daily_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       invoice_tap_nonces: {
         Row: {
@@ -3779,6 +3812,20 @@ export type Database = {
           cap: number
           first_refusal: boolean
         }[]
+      }
+      invoice_email_recipient_quota_hit: {
+        Args: { _recipient: string; _store_id: string }
+        Returns: {
+          allowed: boolean
+          cap: number
+          first_refusal: boolean
+          first_warning: boolean
+          recipient_limited: boolean
+        }[]
+      }
+      invoice_email_store_allowance: {
+        Args: { _confirmed_at: string; _created_at: string }
+        Returns: number
       }
       is_subscription_active: { Args: { _user_id: string }; Returns: boolean }
       mfa_ok: { Args: Record<PropertyKey, never>; Returns: boolean }

@@ -519,6 +519,27 @@
       "when": 1797274207731,
       "tag": "0073_api_abuse_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797275184599,
+      "tag": "0074_remove_email_admin_allowlist",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797275329693,
+      "tag": "0075_invoice_email_recipient_safeguards",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797275483217,
+      "tag": "0076_verify_invoice_email_allowances",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ export type SecurityEventKind =
   | "fast_start_review"
   | "donation_feed_changed"
   | "donation_feed_stale"
+  | "invoice_email_cap_warning"
   | "invoice_email_cap_reached";
 
 export interface SecurityEventRow {
@@ -59,6 +60,16 @@ export function describeSecurityEvent(
           `Refused updates so far: ${Number(d.rejected_count ?? 0)}${d.last_rejected_status ? ` (last error ${Number(d.last_rejected_status)} at ${s(d.last_rejected_at) ?? "unknown time"})` : ""}`,
           ...(s(d.last_error) ? [`Last problem: ${s(d.last_error)}`] : []),
           "New or changed organizations will not reach shoppers until this is fixed.",
+          when,
+        ],
+      };
+    case "invoice_email_cap_warning":
+      return {
+        subject: `⚠️ ${store} used half its daily invoice-email allowance`,
+        lines: [
+          `Daily allowance: ${Number(d.cap ?? 0)} invoice emails`,
+          "Half the allowance has been used today (UTC). Emails are still allowed within the remaining allowance.",
+          "Review this store if this activity is unexpected.",
           when,
         ],
       };
@@ -162,5 +173,5 @@ export function describeSecurityEvent(
 
 /** Store owners hear about their own store's events; admins hear about everything. */
 export function ownerShouldHear(kind: string): boolean {
-  return kind !== "admin_granted" && kind !== "card_partner_changed" && kind !== "fast_start_review" && kind !== "donation_feed_changed" && kind !== "donation_feed_stale" && kind !== "invoice_email_cap_reached";
+  return kind !== "admin_granted" && kind !== "card_partner_changed" && kind !== "fast_start_review" && kind !== "donation_feed_changed" && kind !== "donation_feed_stale" && kind !== "invoice_email_cap_reached" && kind !== "invoice_email_cap_warning";
 }
