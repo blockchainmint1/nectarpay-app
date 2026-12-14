@@ -202,3 +202,9 @@
 - [x] Prepare auditor handoff with final commit; no publish before review.
 - [ ] Platform-wide email ceiling: waits on Bobby’s agreed limit.
 - [ ] Per-IP signup controls/CAPTCHA: no supported configuration tool confirmed; requires verification of available Lovable Cloud controls.
+
+## All probe accounts cleanup (Dec 14)
+- [x] Preserve and ban 67 additional older non-real/disposable-inbox and explicit probe accounts; preserve admins and wallet-login identities.
+- [x] Disable the additional 23 stores and revoke 35 keys / 13 terminals; final combined verification: 192 banned/disabled identified accounts and 47 disabled/hidden stores, no active keys, terminals, chain configs or public terminals, three admins preserved. Prepare cleanup auditor handoff; live data changes need no publish.
+- [x] Bobby approved all eight timestamp-only matches; preserve and ban all eight, with no owned stores.
+- [x] Clear residual listing/callback settings on four previously disabled stores owned by two already-banned probe accounts; retained all history.
