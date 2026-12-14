@@ -4,3 +4,4 @@
 
 - Public payment decisions share src/lib/checkout-safety.ts; fixed presets are enforced server-side, paid receipts cannot acquire a first email, and basic screening cannot satisfy advanced policy or pass inconclusive checks. Why: browser fields must not authorize a price, private receipt, or verification result.
 - Selection and clearing fail closed on transaction lookup and condition final writes on open, unexpired, unchanged payment choices; advanced screening handoff is disabled until verified provider sessions exist. Why: prevent false screening and stale checkout mutations without removing guest checkout.
+- Merchant invoice creation/resend checks store_access_level >= manager before sending; API keys and paired terminals retain their store-bound checks. Why: read-only staff must not send payment requests.

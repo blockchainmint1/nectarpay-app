@@ -51,6 +51,8 @@ export const createStoreInvoice = createServerFn({ method: "POST" })
       .maybeSingle();
     if (storeErr) throw new Error(storeErr.message);
     if (!store) throw new Error("Store not found or not yours.");
+    const access = await supabase.rpc("store_access_level", { _store_id: store.id });
+    if (access.error || Number(access.data ?? 0) < 2) throw new Error("Store manager access required to send invoices.");
 
     const currency = data.currency || store.fiat_currency || "USD";
     const days = data.expires_days ?? 7;
@@ -121,6 +123,8 @@ export const resendStoreInvoice = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const store = (inv as unknown as { stores: { name: string; owner_id: string } } | null)?.stores;
     if (!inv || !store) throw new Error("Invoice not found.");
+    const access = await supabase.rpc("store_access_level", { _store_id: inv.store_id });
+    if (access.error || Number(access.data ?? 0) < 2) throw new Error("Store manager access required to send invoices.");
     if (["confirmed", "overpaid", "cancelled"].includes(inv.status)) {
       throw new Error("This invoice is already closed.");
     }

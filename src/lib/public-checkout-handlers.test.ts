@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-const mock = vi.hoisted(() => ({ fetch: vi.fn(), consent: vi.fn(), receipt: vi.fn(), derive: vi.fn() }));
+const mock = vi.hoisted(() => ({ fetch: vi.fn(), consent: vi.fn(), receipt: vi.fn(), derive: vi.fn(), sendInvoice: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   const builder = { middleware: () => builder, inputValidator: () => builder, handler: (handler: unknown) => handler }; return builder;
 } }));
@@ -14,6 +14,8 @@ import { createPublicTerminalInvoice } from "./public-terminal.functions";
 import { saveCheckoutContact } from "./customers.functions";
 import { runBasicKyc, startAdvancedKyc } from "./kyc.functions";
 import { selectPublicInvoiceChain } from "./checkout.server";
+vi.mock("./store-invoices.server", () => ({ sendInvoiceEmail: mock.sendInvoice }));
+import { createStoreInvoice, resendStoreInvoice } from "./store-invoices.functions";
 import { clearInvoiceChain } from "./checkout.functions";
 
 type Call<T, R> = (input: { data: T }) => Promise<R>;
@@ -60,4 +62,27 @@ describe("public handler enforcement", () => {
   it.each(["select", "clear"])("fails closed on transaction lookup errors for %s", async action => { activityError = true; await expect(action === "select" ? selectPublicInvoiceChain({ id: "sale", option: "eth" }) : clear({ data: { id: "sale" } })).rejects.toThrow("Could not verify"); expect(writes).toHaveLength(0); expect(mock.derive).not.toHaveBeenCalled(); });
   it.each(["select", "clear"])("refuses a stale %s update", async action => { stale = true; await expect(action === "select" ? selectPublicInvoiceChain({ id: "sale", option: "eth" }) : clear({ data: { id: "sale" } })).rejects.toThrow("changed during selection"); expect(writes[0]?.url.searchParams.get("status")).toBe("eq.pending"); expect(writes[0]?.url.searchParams.get("chain")).toBe("eq.btc"); expect(writes[0]?.url.searchParams.get("token_symbol")).toBe("is.null"); });
   it("still selects a merchant-derived destination for unpaid guests", async () => { await expect(selectPublicInvoiceChain({ id: "sale", option: "eth" })).resolves.toEqual({ ok: true }); expect(writes[0]?.body['address']).toBe("merchant-wallet"); });
+});
+
+describe("merchant payment-email authority", () => {
+  function context(level: number | null, error: unknown = null) {
+    const invoice = { id: "sale", store_id: "merchant", status: "pending", expires_at: expires, fiat_amount: 100, fiat_currency: "USD", buyer_email: "buyer@example.com", stores: { name: "Merchant", owner_id: "owner" } };
+    const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: invoice, error: null }) };
+    return { supabase: { from: () => query, rpc: async () => ({ data: level, error }) } };
+  }
+  const resend = resendStoreInvoice as unknown as (input: { data: { invoice_id: string; to: string }; context: ReturnType<typeof context> }) => Promise<unknown>;
+  const create = createStoreInvoice as unknown as (input: { data: { store_id: string; amount: number; send_email: boolean; buyer_email: string }; context: ReturnType<typeof context> }) => Promise<unknown>;
+  it.each([0, 1, null])("refuses resend for access level %s before sending", async level => {
+    await expect(resend({ data: { invoice_id: "sale", to: "other@example.com" }, context: context(level) })).rejects.toThrow("manager access"); expect(mock.sendInvoice).not.toHaveBeenCalled();
+  });
+  it("refuses resend when access check fails", async () => {
+    await expect(resend({ data: { invoice_id: "sale", to: "other@example.com" }, context: context(3, new Error("unavailable")) })).rejects.toThrow("manager access"); expect(mock.sendInvoice).not.toHaveBeenCalled();
+  });
+  it("refuses viewer invoice creation before insertion or sending", async () => {
+    await expect(create({ data: { store_id: "merchant", amount: 100, send_email: true, buyer_email: "buyer@example.com" }, context: context(1) })).rejects.toThrow("manager access"); expect(mock.sendInvoice).not.toHaveBeenCalled();
+  });
+  it.each([2, 3])("permits access level %s to reach the sender", async level => {
+    mock.sendInvoice.mockResolvedValue({ ok: false, error: "Simulated delivery refusal" });
+    await expect(resend({ data: { invoice_id: "sale", to: "buyer@example.com" }, context: context(level) })).rejects.toThrow("Simulated delivery refusal"); expect(mock.sendInvoice).toHaveBeenCalledWith("buyer@example.com", expect.objectContaining({ invoiceId: "sale", storeId: "merchant" }));
+  });
 });
