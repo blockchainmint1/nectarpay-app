@@ -208,3 +208,7 @@
 - [x] Disable the additional 23 stores and revoke 35 keys / 13 terminals; final combined verification: 192 banned/disabled identified accounts and 47 disabled/hidden stores, no active keys, terminals, chain configs or public terminals, three admins preserved. Prepare cleanup auditor handoff; live data changes need no publish.
 - [x] Bobby approved all eight timestamp-only matches; preserve and ban all eight, with no owned stores.
 - [x] Clear residual listing/callback settings on four previously disabled stores owned by two already-banned probe accounts; retained all history.
+
+## Probe-cleanup notification noise (Dec 14)
+- [x] Suppress routine callback-removal notifications only when both store and owner were already disabled; keep audit rows and other warnings. Eight targeted tests passed.
+- [ ] Publish after independent audit approval; already-sent emails cannot be recalled.

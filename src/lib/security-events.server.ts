@@ -2,6 +2,7 @@
 // emailed-code lockout). Unmutable: owners and platform admins always hear.
 import { notifyUser } from "@/lib/notify.server";
 import { describeSecurityEvent, ownerShouldHear } from "@/lib/security-events";
+import { isDisabledAccountCleanup } from "@/lib/security-alert-filter";
 
 export async function dispatchSecurityEvents(): Promise<{ processed: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -37,12 +38,16 @@ export async function dispatchSecurityEvents(): Promise<{ processed: number }> {
       .select("id");
     if (!claimed?.length) continue;
 
-    let store: { name: string; owner_id: string } | null = null;
+    let store: { name: string; owner_id: string; deactivated_at: string | null } | null = null;
     if (r.store_id) {
-      const { data } = await supabaseAdmin.from("stores").select("name, owner_id").eq("id", r.store_id).maybeSingle();
+      const { data } = await supabaseAdmin.from("stores").select("name, owner_id, deactivated_at").eq("id", r.store_id).maybeSingle();
       store = data ?? null;
     }
     const detail = (r.detail ?? {}) as Record<string, unknown>;
+    if (store?.deactivated_at && r.kind === "webhook_changed") {
+      const { data: owner } = await supabaseAdmin.from("profiles").select("deactivated_at").eq("user_id", store.owner_id).maybeSingle();
+      if (isDisabledAccountCleanup({ kind: r.kind, created_at: r.created_at, detail }, store.deactivated_at, owner?.deactivated_at ?? null)) continue;
+    }
     const subjectUser = typeof detail.user_id === "string" ? detail.user_id : null;
     const { subject, lines } = describeSecurityEvent(
       { kind: r.kind, detail, created_at: r.created_at },
