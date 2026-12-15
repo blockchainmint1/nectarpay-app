@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeCallerVerdict } from "./active-account";
+import { accountCheckPlan, activeCallerVerdict } from "./active-account";
 
 describe("closed-account check for server functions", () => {
   it("allows only an explicit yes", () => {
@@ -17,5 +17,11 @@ describe("closed-account check for server functions", () => {
     expect(activeCallerVerdict(null, null, 200)).toBe("unavailable");
     expect(activeCallerVerdict("true", null, 200)).toBe("unavailable");
     expect(activeCallerVerdict(true, { message: "weird" }, 200)).toBe("unavailable");
+  });
+  it("refuses a signed-in request when the server cannot run the check", () => {
+    expect(accountCheckPlan("tok", undefined, "key")).toBe("misconfigured");
+    expect(accountCheckPlan("tok", "https://db", "")).toBe("misconfigured");
+    expect(accountCheckPlan("tok", "https://db", "key")).toBe("check");
+    expect(accountCheckPlan("", undefined, undefined)).toBe("skip");
   });
 });

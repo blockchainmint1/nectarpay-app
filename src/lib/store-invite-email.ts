@@ -27,3 +27,7 @@ export function inviteQuotaRefusal(row: InviteQuotaRow | null | undefined): stri
   }
   return "Team invitations aren't available for this store right now. Nothing was changed.";
 }
+
+/** Shown when the invitation was saved but its email did not go out. Never says "sent". */
+export const INVITE_EMAIL_FAILED_MESSAGE =
+  "The invitation was saved, but the email could not be sent. Try again in a few minutes. Today's invitation allowance was still used.";

@@ -6,7 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { escHtml, inviteQuotaRefusal, inviteStoreListHtml } from "@/lib/store-invite-email";
+import { INVITE_EMAIL_FAILED_MESSAGE, escHtml, inviteQuotaRefusal, inviteStoreListHtml } from "@/lib/store-invite-email";
 
 export type StoreRole = "viewer" | "manager" | "admin";
 
@@ -197,7 +197,7 @@ export const inviteStoreUser = createServerFn({ method: "POST" })
 
     const link = `${APP_ORIGIN}/invite/${token}`;
     const { enqueueAppEmail } = await import("@/lib/email/enqueue.server");
-    await enqueueAppEmail({
+    const sent = await enqueueAppEmail({
       to: email,
       label: "store_invite",
       subject: `You've been invited to ${store.name} on Nectar-Pay`,
@@ -207,6 +207,7 @@ export const inviteStoreUser = createServerFn({ method: "POST" })
 <p>This link expires in 14 days. If you weren't expecting it, ignore this email.</p>`,
       text: `You've been given ${ROLE_LABEL[data.role]} access to ${store.name} on Nectar-Pay.\n\nAccept: ${link}\n\nThis link expires in 14 days.`,
     });
+    if (!sent.ok) throw new Error(INVITE_EMAIL_FAILED_MESSAGE);
 
     return { ok: true, link };
   });
@@ -249,7 +250,7 @@ export const inviteStoreUserMulti = createServerFn({ method: "POST" })
       names.length === 1 ? names[0] : `${names.length} stores`;
     const list = inviteStoreListHtml(names);
 
-    await enqueueAppEmail({
+    const sent = await enqueueAppEmail({
       to: email,
       label: "store_invite",
       subject: `You've been invited to ${storeLabel} on Nectar-Pay`,
@@ -260,6 +261,7 @@ export const inviteStoreUserMulti = createServerFn({ method: "POST" })
 <p>One click accepts all of them. This link expires in 14 days. If you weren't expecting it, ignore this email.</p>`,
       text: `You've been given ${ROLE_LABEL[data.role]} access on Nectar-Pay to:\n${names.map((n) => `- ${n}`).join("\n")}\n\nAccept (all at once): ${link}\n\nThis link expires in 14 days.`,
     });
+    if (!sent.ok) throw new Error(INVITE_EMAIL_FAILED_MESSAGE);
 
     return { ok: true, stores: names, link };
   });

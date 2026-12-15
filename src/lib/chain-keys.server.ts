@@ -52,6 +52,7 @@ export async function authorizeKeyChange(
       .select("role")
       .eq("store_id", storeId)
       .eq("user_id", userId)
+      .is("revoked_at", null)
       .maybeSingle();
     actingAsAdmin = membership?.role !== "admin";
   }

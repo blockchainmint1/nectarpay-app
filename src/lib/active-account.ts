@@ -18,3 +18,17 @@ export function activeCallerVerdict(
 
 export const CLOSED_ACCOUNT_MESSAGE = "Unauthorized: this account is closed.";
 export const ACCOUNT_CHECK_UNAVAILABLE_MESSAGE = "We couldn't confirm your account just now. Please try again.";
+
+/**
+ * Whether the closed-account check can run for this request. A signed-in
+ * request on a server missing its database settings is refused, never waved
+ * through: a skipped check must not look like a passed one.
+ */
+export function accountCheckPlan(
+  token: string,
+  url: string | undefined,
+  key: string | undefined,
+): "skip" | "check" | "misconfigured" {
+  if (!token) return "skip";
+  return url && key ? "check" : "misconfigured";
+}
