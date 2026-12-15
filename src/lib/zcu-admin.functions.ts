@@ -8,7 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 async function assertAdmin(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
-    .from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
+    .from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").is("revoked_at", null).maybeSingle();
   if (!data) throw new Response("Forbidden", { status: 403 });
   return supabaseAdmin;
 }

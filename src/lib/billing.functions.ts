@@ -308,3 +308,33 @@ export const changePlan = createServerFn({ method: "POST" })
     return { ok: true, charged_txc: txcOwed };
   });
 
+/**
+ * Whether new sales are paused for the signed-in owner's stores because the
+ * plan is used up or blocked. Mirrors the database rule exactly (it asks the
+ * same function the sale trigger asks); it never decides anything itself.
+ */
+export const getPlanPauseStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const userId = context.userId;
+    const [{ count: storeCount }, { data: adminRole }] = await Promise.all([
+      supabaseAdmin
+        .from("stores")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", userId)
+        .is("deactivated_at", null),
+      supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .eq("role", "admin")
+        .is("revoked_at", null)
+        .maybeSingle(),
+    ]);
+    // No stores of their own, or an admin-managed account: nothing is paused.
+    if (!storeCount || adminRole) return { paused: false };
+    const { data: active, error } = await supabaseAdmin.rpc("is_subscription_active", { _user_id: userId });
+    if (error) return { paused: false };
+    return { paused: active !== true };
+  });

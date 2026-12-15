@@ -2525,6 +2525,28 @@ export type Database = {
           },
         ]
       }
+      store_invite_daily: {
+        Row: {
+          day: string
+          scope: string
+          sent: number
+          subject_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          scope: string
+          sent?: number
+          subject_id: string
+        }
+        Update: {
+          day?: string
+          scope?: string
+          sent?: number
+          subject_id?: string
+        }
+        Relationships: []
+      }
       store_invites: {
         Row: {
           accepted_at: string | null
@@ -2581,6 +2603,8 @@ export type Database = {
           created_at: string
           id: string
           invited_by: string | null
+          revoked_at: string | null
+          revoked_by: string | null
           role: Database["public"]["Enums"]["store_member_role"]
           store_id: string
           updated_at: string
@@ -2591,6 +2615,8 @@ export type Database = {
           created_at?: string
           id?: string
           invited_by?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
           role?: Database["public"]["Enums"]["store_member_role"]
           store_id: string
           updated_at?: string
@@ -2600,6 +2626,8 @@ export type Database = {
           created_at?: string
           id?: string
           invited_by?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
           role?: Database["public"]["Enums"]["store_member_role"]
           store_id?: string
           updated_at?: string
@@ -2701,6 +2729,7 @@ export type Database = {
           ext_ref_required: boolean
           ext_ref_scan_mode: boolean
           fiat_currency: string
+          first_listed_at: string | null
           id: string
           invoice_ttl_seconds: number
           kyc_advanced_api_key: string | null
@@ -2792,6 +2821,7 @@ export type Database = {
           ext_ref_required?: boolean
           ext_ref_scan_mode?: boolean
           fiat_currency?: string
+          first_listed_at?: string | null
           id?: string
           invoice_ttl_seconds?: number
           kyc_advanced_api_key?: string | null
@@ -2882,6 +2912,7 @@ export type Database = {
           ext_ref_required?: boolean
           ext_ref_scan_mode?: boolean
           fiat_currency?: string
+          first_listed_at?: string | null
           id?: string
           invoice_ttl_seconds?: number
           kyc_advanced_api_key?: string | null
@@ -3498,17 +3529,23 @@ export type Database = {
       user_roles: {
         Row: {
           id: string
+          revoked_at: string | null
+          revoked_by: string | null
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         ComputedFields: never
         Insert: {
           id?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Update: {
           id?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
         }
@@ -3827,6 +3864,8 @@ export type Database = {
         Args: { _confirmed_at: string; _created_at: string }
         Returns: number
       }
+      is_active_caller: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_active_user: { Args: { _user_id: string }; Returns: boolean }
       is_subscription_active: { Args: { _user_id: string }; Returns: boolean }
       mfa_ok: { Args: Record<PropertyKey, never>; Returns: boolean }
       next_txc_deposit_index: {
@@ -3862,6 +3901,7 @@ export type Database = {
         Args: { _action: string; _actor: string; _id: string; _manager: string }
         Returns: undefined
       }
+      revoke_user_sessions: { Args: { _user_id: string }; Returns: number }
       rotate_store_webhook_secret: {
         Args: { _actor: string; _secret: string; _store_id: string }
         Returns: undefined
@@ -3876,6 +3916,14 @@ export type Database = {
         Returns: undefined
       }
       store_access_level: { Args: { _store_id: string }; Returns: number }
+      store_invite_quota_hit: {
+        Args: { _inviter: string; _store_ids: string[] }
+        Returns: {
+          allowed: boolean
+          cap: number
+          reason: string
+        }[]
+      }
       store_slugify: { Args: { _name: string }; Returns: string }
       txc_balance: { Args: { _user_id: string }; Returns: number }
     }

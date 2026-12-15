@@ -1,5 +1,6 @@
 import { checkStickerStartRate } from "./sticker-start-rate.server";
 import { stickerHoldIdle } from "./sticker-start-policy";
+import { isPlanLimitError, SHOPPER_PLAN_PAUSED_MESSAGE } from "@/lib/plan-limit";
 
 /** Shared start path for browser checkout and authenticated wallet partners. */
 export async function createStickerPayment(code: string, amount: number, subject: string) {
@@ -35,6 +36,6 @@ export async function createStickerPayment(code: string, amount: number, subject
     if (releaseError || released !== true) throw unavailable();
   }
   const { data: id, error } = await supabaseAdmin.rpc("create_sticker_invoice", { _code: code, _amount: amount, _excluded: txs.map((t) => t.txid) });
-  if (error || !id) throw new Error(error?.message ?? "Could not start payment.");
+  if (error || !id) throw new Error(isPlanLimitError(error) ? SHOPPER_PLAN_PAUSED_MESSAGE : (error?.message ?? "Could not start payment."));
   return { id };
 }

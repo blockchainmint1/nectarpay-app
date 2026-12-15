@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Camera, X } from "lucide-react";
 import { saveCreds, type TerminalCreds } from "@/lib/pos-client";
+import { trustedAppOrigin } from "@/lib/trusted-origins";
 
 export const Route = createFileRoute("/pos/pair")({
   head: () => ({
@@ -43,7 +44,11 @@ interface PairResponse {
 }
 
 async function pairCall(code: string, apiBase: string): Promise<PairResponse> {
-  const base = (apiBase || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
+  const here = typeof window !== "undefined" ? window.location.origin : "";
+  // A scanned QR may name the NectarPay address to pair with. Only NectarPay's own
+  // addresses are accepted, checked before the code or device details are sent anywhere.
+  const base = apiBase ? trustedAppOrigin(apiBase, here) : here;
+  if (!base) throw new Error("This pairing code points somewhere NectarPay doesn't recognise. Type the 6-character code instead.");
   const { getDeviceInfo } = await import("@/lib/pos-device");
   const dev = await getDeviceInfo();
   const res = await fetch(`${base}/api/public/v1/terminals/pair`, {
@@ -59,7 +64,11 @@ async function pairCall(code: string, apiBase: string): Promise<PairResponse> {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((body as { error?: string })?.error ?? `pair failed (${res.status})`);
-  return { ...(body as PairResponse), api_base: (body as PairResponse).api_base ?? base };
+  // The reply may name where the terminal should run from; it gets the same check before it is saved.
+  const replied = (body as PairResponse).api_base;
+  const apiBaseOut = replied ? trustedAppOrigin(replied, here) : base;
+  if (!apiBaseOut) throw new Error("Pairing was refused: the reply named an address NectarPay doesn't recognise.");
+  return { ...(body as PairResponse), api_base: apiBaseOut };
 }
 
 function PairPage() {

@@ -160,7 +160,10 @@ export const Route = createFileRoute("/api/public/v1/terminals/invoice")({
             inserted = res.data;
             insErr = res.error;
           }
-          if (insErr || !inserted) return json({ error: insErr?.message ?? "Insert failed." }, 500);
+          if (insErr || !inserted) {
+            const { isPlanLimitError, saleErrorMessage } = await import("@/lib/plan-limit");
+            return json({ error: saleErrorMessage(insErr, "merchant", "Insert failed."), ...(isPlanLimitError(insErr) ? { code: "plan_limit" } : {}) }, isPlanLimitError(insErr) ? 402 : 500);
+          }
 
           const origin = new URL(request.url).origin;
 

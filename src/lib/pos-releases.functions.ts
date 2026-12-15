@@ -43,6 +43,7 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
     .select("role")
     .eq("user_id", context.userId)
     .eq("role", "admin")
+    .is("revoked_at", null)
     .maybeSingle();
   if (error || !data) throw new Error("Forbidden: admin only");
 }

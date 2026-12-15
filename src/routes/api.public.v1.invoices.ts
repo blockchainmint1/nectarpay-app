@@ -182,7 +182,10 @@ export const Route = createFileRoute("/api/public/v1/invoices")({
               })
               .select("id")
               .single();
-            if (insErr || !inserted) return json({ error: insErr?.message ?? "Insert failed." }, 500);
+            if (insErr || !inserted) {
+            const { isPlanLimitError, saleErrorMessage } = await import("@/lib/plan-limit");
+            return json({ error: saleErrorMessage(insErr, "merchant", "Insert failed."), ...(isPlanLimitError(insErr) ? { code: "plan_limit" } : {}) }, isPlanLimitError(insErr) ? 402 : 500);
+          }
 
             await supabaseAdmin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", keyRow.id);
 
@@ -236,7 +239,10 @@ export const Route = createFileRoute("/api/public/v1/invoices")({
             .single());
           if (!isOpenAmountCollision(insErr)) break;
           }
-          if (insErr || !inserted) return json({ error: insErr?.message ?? "Insert failed." }, 500);
+          if (insErr || !inserted) {
+            const { isPlanLimitError, saleErrorMessage } = await import("@/lib/plan-limit");
+            return json({ error: saleErrorMessage(insErr, "merchant", "Insert failed."), ...(isPlanLimitError(insErr) ? { code: "plan_limit" } : {}) }, isPlanLimitError(insErr) ? 402 : 500);
+          }
 
           if (body.chain === "lightning") {
             const { linkLightningInvoice } = await import("@/lib/lightning.server");

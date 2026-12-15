@@ -15,7 +15,7 @@ export async function dispatchSecurityEvents(): Promise<{ processed: number }> {
   if (error) throw new Error(error.message);
   if (!rows?.length) return { processed: 0 };
 
-  const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
+  const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").is("revoked_at", null);
   const adminIds = Array.from(new Set((admins ?? []).map((a) => a.user_id as string)));
 
   const emailCache = new Map<string, string | null>();

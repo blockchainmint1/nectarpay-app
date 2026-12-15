@@ -11,8 +11,8 @@ export type LiveStats = {
     last_30d: number;
     volume_usd_all_time: number;
     volume_usd_30d: number;
+    // No sale ID: it would open the sale's checkout page (see live-stats-dto.ts).
     recent: Array<{
-      id: string;
       created_at: string;
       chain: string | null;
       token: string | null;

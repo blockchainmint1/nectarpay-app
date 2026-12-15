@@ -2,6 +2,7 @@
 // Sales start with no coin chosen; the shopper picks one on /i/<id> and a
 // fresh address is derived from the store's own wallet, like the register.
 import { STORE_SLUG_RE } from "./fast-enroll";
+import { saleErrorMessage } from "@/lib/plan-limit";
 
 export type StickerMerchant = { kind: "coin" | "store"; code: string; name: string; store_id: string; giving: boolean };
 
@@ -35,6 +36,6 @@ export async function createStoreStickerPayment(slug: string, amount: number) {
     crypto_amount: null, rate: null, address: null, derivation_index: null, address_index: null,
     status: "pending", description: `Sticker payment · ${m.code}`, expires_at: new Date(Date.now() + ttl * 1000).toISOString(),
   }).select("id").single();
-  if (error || !inv) throw new Error("Could not start payment.");
+  if (error || !inv) throw new Error(saleErrorMessage(error, "shopper", "Could not start payment."));
   return { id: inv.id };
 }

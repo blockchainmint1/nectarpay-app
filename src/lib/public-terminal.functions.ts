@@ -12,6 +12,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { publicAmountAllowed } from "./checkout-safety";
+import { isPlanLimitError, SHOPPER_PLAN_PAUSED_MESSAGE } from "@/lib/plan-limit";
 
 const SlugInput = z.object({ slug: z.string().min(2).max(64) });
 
@@ -113,7 +114,7 @@ export const createPublicTerminalInvoice = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (insErr || !inv) throw new Error(insErr?.message ?? "Could not start payment.");
+    if (insErr || !inv) throw new Error(isPlanLimitError(insErr) ? SHOPPER_PLAN_PAUSED_MESSAGE : (insErr?.message ?? "Could not start payment."));
 
     return { id: inv.id, checkout_path: `/i/${inv.id}`, currency, amount, expires_at };
   });

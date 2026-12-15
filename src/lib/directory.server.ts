@@ -34,7 +34,8 @@ export type DirectoryFeed = {
   since: string | null;
   count: number;
   stores: DirectoryStore[];
-  removed: { id: string; status: "closed" | "unlisted"; removed_at: string }[];
+  // Deliberately one value: partners are not told whether a store closed or just stopped listing.
+  removed: { id: string; status: "removed"; removed_at: string }[];
 };
 
 export async function loadDirectory(since: string | null): Promise<DirectoryFeed> {

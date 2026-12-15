@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { saleErrorMessage } from "@/lib/plan-limit";
 
 const Input = z.object({
   store_id: z.string().uuid(),
@@ -55,7 +56,7 @@ export const createVirtualInvoice = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (insErr || !inserted) throw new Error(insErr?.message ?? "Insert failed.");
+    if (insErr || !inserted) throw new Error(saleErrorMessage(insErr, "merchant", "Insert failed."));
 
     return {
       id: inserted.id,

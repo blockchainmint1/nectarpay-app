@@ -18,21 +18,106 @@ export type DeactivationResult = {
   leads_scrubbed: number;
 };
 
+type StepError = { message: string } | null | undefined;
+
+/** A step that must succeed: closure stops loudly so the admin sees it and can retry. */
+function must(step: string, error: StepError) {
+  if (!error) return;
+  console.error(`[account-close] ${step} failed:`, error.message);
+  throw new Error(`Account closure stopped: ${step} failed. Try again; repeating it is safe.`);
+}
+
+/** A clean-up step: failure is recorded but does not stop the closure. */
+function logged(step: string, error: StepError) {
+  if (error) console.error(`[account-close] ${step} failed (continuing):`, error.message);
+}
+
 export async function deactivateAccount(
   userId: string,
   reason: string | null,
   performedBy: string,
 ): Promise<DeactivationResult> {
-  const { data: profile } = await supabaseAdmin
+  const now = new Date().toISOString();
+  const { data: profile, error: profileReadErr } = await supabaseAdmin
     .from("profiles")
     .select("email")
     .eq("user_id", userId)
     .maybeSingle();
-  const email = profile?.email ?? null;
+  logged("reading the profile", profileReadErr);
+  const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(userId);
+  // On a retry the profile email is already wiped, so fall back to the sign-in address.
+  const email = profile?.email ?? authUser?.user?.email ?? null;
 
-  // 1. Stop all future contact: suppress the address and kill notifications.
+  // 1. Access first. Each of these must succeed or the closure stops.
+  const ban = await supabaseAdmin.auth.admin.updateUserById(userId, { ban_duration: BAN_FOREVER });
+  must("blocking sign-in", ban.error);
+
+  // Ends every sign-in session, so no refresh token can mint a new access token.
+  const sessions = await supabaseAdmin.rpc("revoke_user_sessions", { _user_id: userId });
+  must("ending sign-in sessions", sessions.error);
+
+  // Wipes personal info and marks the account closed; database rules deny a closed account everywhere.
+  const closed = await supabaseAdmin
+    .from("profiles")
+    .update({
+      email: null,
+      full_name: "[deleted account]",
+      avatar_url: null,
+      deactivated_at: now,
+      deactivated_by: performedBy,
+      deactivated_reason: reason,
+    })
+    .eq("user_id", userId);
+  must("marking the account closed", closed.error);
+
+  // Roles and store memberships are kept as evidence but marked revoked.
+  const roles = await supabaseAdmin
+    .from("user_roles")
+    .update({ revoked_at: now, revoked_by: performedBy })
+    .eq("user_id", userId)
+    .is("revoked_at", null);
+  must("revoking roles", roles.error);
+  const memberships = await supabaseAdmin
+    .from("store_members")
+    .update({ revoked_at: now, revoked_by: performedBy })
+    .eq("user_id", userId)
+    .is("revoked_at", null);
+  must("revoking store access", memberships.error);
+
+  // 2. Take their stores / terminals / API keys offline. Sales rows untouched.
+  const { data: stores, error: storesErr } = await supabaseAdmin
+    .from("stores")
+    .update({ deactivated_at: now })
+    .eq("owner_id", userId)
+    .select("id");
+  logged("closing stores", storesErr);
+  const storeIds = (stores ?? []).map((s) => s.id);
+
+  let terminalsRevoked = 0;
+  let keysRevoked = 0;
+  if (storeIds.length) {
+    const { data: terms, error: termsErr } = await supabaseAdmin
+      .from("terminals")
+      .update({ revoked_at: now })
+      .in("store_id", storeIds)
+      .is("revoked_at", null)
+      .select("id");
+    logged("revoking terminals", termsErr);
+    terminalsRevoked = terms?.length ?? 0;
+
+    const { data: keys, error: keysErr } = await supabaseAdmin
+      .from("api_keys")
+      .update({ revoked_at: now })
+      .in("store_id", storeIds)
+      .is("revoked_at", null)
+      .select("id");
+    logged("revoking API keys", keysErr);
+    keysRevoked = keys?.length ?? 0;
+  }
+
+  // 3. Stop all future contact: suppress the address and kill notifications.
   if (email) {
-    await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("suppressed_emails")
       .upsert(
         {
@@ -42,8 +127,9 @@ export async function deactivateAccount(
         },
         { onConflict: "email" },
       );
+    logged("suppressing email", error);
   }
-  await supabaseAdmin
+  const { error: prefsErr } = await supabaseAdmin
     .from("notification_prefs")
     .update({
       email_enabled: false,
@@ -53,11 +139,12 @@ export async function deactivateAccount(
       telegram_username: null,
     })
     .eq("user_id", userId);
+  logged("turning off notifications", prefsErr);
 
-  // 2. Scrub CRM leads tied to this address so reps stop chasing them.
+  // 4. Scrub CRM leads tied to this address so reps stop chasing them.
   let leadsScrubbed = 0;
   if (email) {
-    const { data: leads } = await supabaseAdmin
+    const { data: leads, error: leadsErr } = await supabaseAdmin
       .from("leads")
       .update({
         status: "closed_lost",
@@ -69,59 +156,17 @@ export async function deactivateAccount(
       })
       .ilike("email", email)
       .select("id");
+    logged("scrubbing leads", leadsErr);
     leadsScrubbed = leads?.length ?? 0;
   }
 
-  // 3. Wipe personal info from the public profile (history stays keyed by id).
-  await supabaseAdmin
-    .from("profiles")
-    .update({
-      email: null,
-      full_name: "[deleted account]",
-      avatar_url: null,
-      deactivated_at: new Date().toISOString(),
-      deactivated_by: performedBy,
-      deactivated_reason: reason,
-    })
-    .eq("user_id", userId);
-
-  // 4. Take their stores / terminals / API keys offline. Sales rows untouched.
-  const { data: stores } = await supabaseAdmin
-    .from("stores")
-    .update({ deactivated_at: new Date().toISOString() })
-    .eq("owner_id", userId)
-    .select("id");
-  const storeIds = (stores ?? []).map((s) => s.id);
-
-  let terminalsRevoked = 0;
-  let keysRevoked = 0;
-  if (storeIds.length) {
-    const { data: terms } = await supabaseAdmin
-      .from("terminals")
-      .update({ revoked_at: new Date().toISOString() })
-      .in("store_id", storeIds)
-      .is("revoked_at", null)
-      .select("id");
-    terminalsRevoked = terms?.length ?? 0;
-
-    const { data: keys } = await supabaseAdmin
-      .from("api_keys")
-      .update({ revoked_at: new Date().toISOString() })
-      .in("store_id", storeIds)
-      .is("revoked_at", null)
-      .select("id");
-    keysRevoked = keys?.length ?? 0;
-  }
-
-  // 5. Block sign-in so the account behaves like it no longer exists.
-  await supabaseAdmin.auth.admin.updateUserById(userId, { ban_duration: BAN_FOREVER });
-
-  await supabaseAdmin.from("account_deactivations").insert({
+  const { error: historyErr } = await supabaseAdmin.from("account_deactivations").insert({
     user_id: userId,
     action: "deactivate",
     reason,
     performed_by: performedBy,
   });
+  logged("recording closure history", historyErr);
 
   return {
     ok: true,
@@ -133,6 +178,11 @@ export async function deactivateAccount(
   };
 }
 
+/**
+ * Reopens sign-in, the profile and the account's own stores. It never restores
+ * revoked roles or store-team access: those stay revoked until someone grants
+ * them again on purpose.
+ */
 export async function reactivateAccount(
   userId: string,
   reason: string | null,
@@ -141,9 +191,10 @@ export async function reactivateAccount(
   const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(userId);
   const email = authUser?.user?.email ?? null;
 
-  await supabaseAdmin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+  const unban = await supabaseAdmin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+  must("allowing sign-in", unban.error);
 
-  await supabaseAdmin
+  const reopened = await supabaseAdmin
     .from("profiles")
     .update({
       email,
@@ -153,24 +204,28 @@ export async function reactivateAccount(
       deactivated_reason: null,
     })
     .eq("user_id", userId);
+  must("reopening the profile", reopened.error);
 
-  await supabaseAdmin
+  const { error: storesErr } = await supabaseAdmin
     .from("stores")
     .update({ deactivated_at: null })
     .eq("owner_id", userId);
+  logged("reopening stores", storesErr);
 
   if (email) {
-    await supabaseAdmin.from("suppressed_emails").delete().ilike("email", email);
+    const { error } = await supabaseAdmin.from("suppressed_emails").delete().ilike("email", email);
+    logged("lifting email suppression", error);
   }
 
-  await supabaseAdmin.from("account_deactivations").insert({
+  const { error: historyErr } = await supabaseAdmin.from("account_deactivations").insert({
     user_id: userId,
     action: "reactivate",
     reason,
     performed_by: performedBy,
   });
+  logged("recording reopening history", historyErr);
 
-  return { ok: true as const, user_id: userId, email_restored: Boolean(email) };
+  return { ok: true as const, user_id: userId, email_restored: Boolean(email), access_restored: false as const };
 }
 
 export async function listAccountDeactivationHistory(userId: string) {

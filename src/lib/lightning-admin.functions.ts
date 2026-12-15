@@ -8,6 +8,7 @@ async function assertAdmin(userId: string) {
     .select("role")
     .eq("user_id", userId)
     .eq("role", "admin")
+    .is("revoked_at", null)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Response("Forbidden", { status: 403 });

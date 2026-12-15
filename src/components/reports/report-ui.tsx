@@ -3,14 +3,10 @@ import { ArrowDownRight, ArrowUpRight, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { money, pct } from "./report-context";
+import { toCsv } from "@/lib/csv";
 
 export function downloadCsv(filename: string, headers: string[], rows: unknown[][]) {
-  const esc = (v: unknown) => {
-    if (v === null || v === undefined) return "";
-    const s = String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const content = [headers.join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+  const content = toCsv(headers, rows);
   const url = URL.createObjectURL(new Blob([content], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;

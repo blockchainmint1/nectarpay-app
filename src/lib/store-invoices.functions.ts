@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { saleErrorMessage } from "@/lib/plan-limit";
 
 const SELECT_COLS =
   "id, store_id, fiat_amount, fiat_currency, status, description, buyer_email, customer_email, external_order_id, chain, token_symbol, crypto_amount, address, expires_at, created_at, updated_at, email_sent_at, email_send_count, first_viewed_at, last_viewed_at, view_count";
@@ -75,7 +76,7 @@ export const createStoreInvoice = createServerFn({ method: "POST" })
       })
       .select(SELECT_COLS)
       .single();
-    if (insErr || !inserted) throw new Error(insErr?.message ?? "Could not create invoice.");
+    if (insErr || !inserted) throw new Error(saleErrorMessage(insErr, "merchant", "Could not create invoice."));
 
     let emailed = false;
     let emailError: string | undefined;

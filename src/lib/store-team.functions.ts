@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { escHtml, inviteQuotaRefusal, inviteStoreListHtml } from "@/lib/store-invite-email";
 
 export type StoreRole = "viewer" | "manager" | "admin";
 
@@ -85,6 +86,7 @@ export const listStoreTeam = createServerFn({ method: "POST" })
         .from("store_members")
         .select("id, user_id, role, created_at")
         .eq("store_id", data.store_id)
+        .is("revoked_at", null)
         .order("created_at", { ascending: true }),
       supabaseAdmin
         .from("store_invites")
@@ -121,6 +123,57 @@ export const listStoreTeam = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Checks today's invitation limits (per sender and per store) in one atomic
+ * database step. Throws before anything is written or sent when over a limit,
+ * so existing invitations are never touched by a refused request.
+ */
+async function assertInviteQuota(inviterId: string, storeIds: string[]) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("store_invite_quota_hit", {
+    _inviter: inviterId,
+    _store_ids: storeIds,
+  });
+  if (error) {
+    console.error("[store-invite] quota check failed:", error.message);
+    throw new Error("Couldn't check today's invitation limit. Nothing was changed; try again.");
+  }
+  const refusal = inviteQuotaRefusal(Array.isArray(data) ? data[0] : data);
+  if (refusal) throw new Error(refusal);
+}
+
+/** Replaces any open invite for this address on these stores with one new invite per store, in one insert. */
+async function writeInvites(args: {
+  storeIds: string[];
+  email: string;
+  role: StoreRole;
+  tokenHash: string;
+  invitedBy: string;
+  expiresAt: string;
+}) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("store_invites").insert(
+    args.storeIds.map((storeId) => ({
+      store_id: storeId,
+      email: args.email,
+      role: args.role,
+      token_hash: args.tokenHash,
+      invited_by: args.invitedBy,
+      expires_at: args.expiresAt,
+    })),
+  );
+  if (error) throw new Error(error.message);
+  // Only after the new invite exists: drop older open invites for the same address.
+  const { error: cleanupErr } = await supabaseAdmin
+    .from("store_invites")
+    .delete()
+    .in("store_id", args.storeIds)
+    .eq("email", args.email)
+    .is("accepted_at", null)
+    .neq("token_hash", args.tokenHash);
+  if (cleanupErr) console.error("[store-invite] old invite cleanup failed:", cleanupErr.message);
+}
+
 export const inviteStoreUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -134,30 +187,13 @@ export const inviteStoreUser = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const store = await assertOwner(context as unknown as AuthedContext, data.store_id);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const email = data.email.trim().toLowerCase();
+    await assertInviteQuota(context.userId, [data.store_id]);
 
     const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
     const tokenHash = await sha256Hex(token);
     const expiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
-
-    // Drop any previous open invite for the same address on this store.
-    await supabaseAdmin
-      .from("store_invites")
-      .delete()
-      .eq("store_id", data.store_id)
-      .eq("email", email)
-      .is("accepted_at", null);
-
-    const { error } = await supabaseAdmin.from("store_invites").insert({
-      store_id: data.store_id,
-      email,
-      role: data.role,
-      token_hash: tokenHash,
-      invited_by: context.userId,
-      expires_at: expiresAt,
-    });
-    if (error) throw new Error(error.message);
+    await writeInvites({ storeIds: [data.store_id], email, role: data.role, tokenHash, invitedBy: context.userId, expiresAt });
 
     const link = `${APP_ORIGIN}/invite/${token}`;
     const { enqueueAppEmail } = await import("@/lib/email/enqueue.server");
@@ -184,48 +220,34 @@ export const inviteStoreUserMulti = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        store_ids: z.array(z.string().uuid()).min(1),
+        store_ids: z.array(z.string().uuid()).min(1).max(200),
         email: z.string().email().max(255),
         role: z.enum(["viewer", "manager", "admin"]),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { enqueueAppEmail } = await import("@/lib/email/enqueue.server");
     const email = data.email.trim().toLowerCase();
+    const storeIds = Array.from(new Set(data.store_ids));
+
+    // Ownership of every store, then the daily limits, all before anything is written.
+    const names: string[] = [];
+    for (const storeId of storeIds) {
+      const store = await assertOwner(context as unknown as AuthedContext, storeId);
+      names.push(store.name);
+    }
+    await assertInviteQuota(context.userId, storeIds);
 
     const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
     const tokenHash = await sha256Hex(token);
     const expiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
-    const names: string[] = [];
-
-    for (const storeId of data.store_ids) {
-      const store = await assertOwner(context as unknown as AuthedContext, storeId);
-      names.push(store.name);
-
-      await supabaseAdmin
-        .from("store_invites")
-        .delete()
-        .eq("store_id", storeId)
-        .eq("email", email)
-        .is("accepted_at", null);
-
-      const { error } = await supabaseAdmin.from("store_invites").insert({
-        store_id: storeId,
-        email,
-        role: data.role,
-        token_hash: tokenHash,
-        invited_by: context.userId,
-        expires_at: expiresAt,
-      });
-      if (error) throw new Error(error.message);
-    }
+    await writeInvites({ storeIds, email, role: data.role, tokenHash, invitedBy: context.userId, expiresAt });
 
     const link = `${APP_ORIGIN}/invite/${token}`;
     const storeLabel =
       names.length === 1 ? names[0] : `${names.length} stores`;
-    const list = names.map((n) => `<li>${n}</li>`).join("");
+    const list = inviteStoreListHtml(names);
 
     await enqueueAppEmail({
       to: email,
@@ -264,7 +286,8 @@ export const listAllStoreTeams = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("store_members")
         .select("id, user_id, store_id, role, created_at")
-        .in("store_id", storeIds),
+        .in("store_id", storeIds)
+        .is("revoked_at", null),
       supabaseAdmin
         .from("store_invites")
         .select("id, email, role, store_id, expires_at, token_hash")
@@ -362,7 +385,8 @@ export const updateStoreMemberRole = createServerFn({ method: "POST" })
       .from("store_members")
       .update({ role: data.role })
       .eq("id", data.member_id)
-      .eq("store_id", data.store_id);
+      .eq("store_id", data.store_id)
+      .is("revoked_at", null);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -375,11 +399,13 @@ export const removeStoreMember = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertOwner(context as unknown as AuthedContext, data.store_id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Access ends now; the row stays as a record of who had access and who removed it.
     const { error } = await supabaseAdmin
       .from("store_members")
-      .delete()
+      .update({ revoked_at: new Date().toISOString(), revoked_by: context.userId })
       .eq("id", data.member_id)
-      .eq("store_id", data.store_id);
+      .eq("store_id", data.store_id)
+      .is("revoked_at", null);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -484,6 +510,9 @@ export const acceptStoreInvite = createServerFn({ method: "POST" })
         store_id: r.store_id,
         user_id: context.userId,
         role: r.role,
+        // Accepting a fresh invitation is an explicit new grant, so it lifts an earlier revocation.
+        revoked_at: null,
+        revoked_by: null,
       })),
       { onConflict: "store_id,user_id" },
     );
@@ -508,7 +537,8 @@ export const listSharedStores = createServerFn({ method: "GET" })
     const { data, error } = await supabaseAdmin
       .from("store_members")
       .select("role, store_id, stores(name, deactivated_at)")
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .is("revoked_at", null);
     if (error) throw new Error(error.message);
     return (data ?? [])
       .filter((m) => !(m as any).stores?.deactivated_at)
@@ -518,7 +548,3 @@ export const listSharedStores = createServerFn({ method: "GET" })
         name: (m as any).stores?.name ?? "Store",
       }));
   });
-
-function escHtml(s: string): string {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}

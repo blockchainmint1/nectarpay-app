@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { MarketingNav, MarketingFooter } from "@/components/marketing-shell";
 import { getLiveStats, type LiveStats } from "@/lib/live-stats.functions";
+import { recentSaleKey } from "@/lib/live-stats-dto";
 
 export const Route = createFileRoute("/live")({
   head: () => ({
@@ -357,9 +358,9 @@ function LiveContent({ data }: { data: LiveStats }) {
                   </td>
                 </tr>
               )}
-              {data.transactions.recent.map((t) => (
+              {data.transactions.recent.map((t, rowIndex) => (
                 <tr
-                  key={t.id}
+                  key={recentSaleKey(t, rowIndex)}
                   style={{
                     borderTop: "1px solid rgba(255,255,255,0.05)",
                     color: "var(--np-white)",

@@ -9,6 +9,7 @@ async function assertAdmin(userId: string) {
     .select("role")
     .eq("user_id", userId)
     .eq("role", "admin")
+    .is("revoked_at", null)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Response("Forbidden", { status: 403 });
@@ -61,7 +62,7 @@ export const listAdminUsers = createServerFn({ method: "GET" })
         .from("wallet_accounts")
         .select("user_id, wallet_address, last_login_at")
         .in("user_id", ids),
-      supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids),
+      supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids).is("revoked_at", null),
     ]);
 
     const walletMap = new Map((wallets.data ?? []).map((w) => [w.user_id, w]));
@@ -217,7 +218,7 @@ export const listAdminMerchants = createServerFn({ method: "GET" })
             .in("status", ["confirmed", "overpaid", "underpaid"])
         : Promise.resolve({ data: [] as any[] }),
       ownerIds.length
-        ? supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ownerIds)
+        ? supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ownerIds).is("revoked_at", null)
         : Promise.resolve({ data: [] as any[] }),
     ]);
 

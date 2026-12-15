@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { MfaGate } from "@/components/mfa-gate";
+import { PlanPausedBanner } from "@/components/plan-paused-banner";
 
 import { readAffiliateSnapshot } from "@/lib/affiliate";
 import { recordAffiliateAttribution } from "@/lib/affiliate.functions";
@@ -71,5 +72,5 @@ function AuthenticatedShell() {
   }
 
 
-  return <DashboardShell><Outlet /></DashboardShell>;
+  return <DashboardShell><PlanPausedBanner /><Outlet /></DashboardShell>;
 }

@@ -7,6 +7,7 @@ import { listLeads, updateLead, LEAD_MARKETS } from "@/lib/leads.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { toCsv } from "@/lib/csv";
 import {
   Select,
   SelectContent,
@@ -110,13 +111,8 @@ function AdminLeads() {
       "business", "market", "interest", "preferred_time", "source",
       "follow_up_at", "last_contacted_at", "message", "admin_notes",
     ];
-    const esc = (v: any) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const lines = [cols.join(",")];
-    for (const l of filtered) lines.push(cols.map((c) => esc((l as any)[c])).join(","));
-    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const content = toCsv(cols, filtered.map((l) => cols.map((c) => (l as any)[c])));
+    const blob = new Blob([content], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

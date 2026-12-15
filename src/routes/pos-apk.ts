@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import latestApk from "@/assets/nectar-pos-latest.apk.asset.json";
+import { CANONICAL_APP_ORIGIN } from "@/lib/trusted-origins";
 
 /**
  * Short, memorable URL for sideloading the POS APK onto a terminal.
@@ -13,9 +14,7 @@ import latestApk from "@/assets/nectar-pos-latest.apk.asset.json";
 export const Route = createFileRoute("/pos-apk")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
-        const origin = new URL(request.url).origin;
-
+      GET: async () => {
         // Prefer a CI-published release if one exists and is newer than the
         // pinned CDN build.
         if (process.env.SUPABASE_URL) {
@@ -50,7 +49,8 @@ export const Route = createFileRoute("/pos-apk")({
         return new Response(null, {
           status: 302,
           headers: {
-            Location: `${origin}${latestApk.url}`,
+            // Fixed NectarPay address: the request can never choose where the download comes from.
+            Location: `${CANONICAL_APP_ORIGIN}${latestApk.url}`,
             "Cache-Control": "no-store",
           },
         });

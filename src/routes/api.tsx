@@ -45,7 +45,7 @@ const SAMPLE = `{
     "updated_at": "2026-10-27T10:57:57Z"
   }],
   "removed": [
-    { "id": "…", "status": "closed", "removed_at": "2026-10-27T09:00:00Z" }
+    { "id": "…", "status": "removed", "removed_at": "2026-10-27T09:00:00Z" }
   ]
 }`;
 

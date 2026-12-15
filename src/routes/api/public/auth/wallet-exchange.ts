@@ -125,6 +125,7 @@ export const Route = createFileRoute("/api/public/auth/wallet-exchange")({
           .select("role")
           .eq("user_id", userId)
           .eq("role", "admin")
+          .is("revoked_at", null)
           .maybeSingle();
         const isAdmin = isConfiguredAdmin || Boolean(adminRole);
 

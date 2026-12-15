@@ -54,6 +54,7 @@ export const Route = createFileRoute("/api/public/auth/hme-sso")({
           .select("role")
           .eq("user_id", link.data.user.id)
           .eq("role", "admin")
+          .is("revoked_at", null)
           .maybeSingle();
 
         return Response.json({

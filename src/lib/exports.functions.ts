@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { toCsv } from "@/lib/csv";
 
 export type ExportFormat = "invoices_csv" | "transactions_csv" | "quickbooks_csv" | "json";
 
@@ -12,18 +13,6 @@ export type ExportFilters = {
   toDate?: string | null;   // ISO
 };
 
-function csvEscape(v: unknown): string {
-  if (v === null || v === undefined) return "";
-  const s = typeof v === "string" ? v : String(v);
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
-
-function toCsv(headers: string[], rows: unknown[][]): string {
-  const lines = [headers.join(",")];
-  for (const row of rows) lines.push(row.map(csvEscape).join(","));
-  return lines.join("\n");
-}
 
 const CHAIN_LABEL: Record<string, string> = {
   btc: "Bitcoin",

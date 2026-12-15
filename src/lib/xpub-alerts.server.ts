@@ -55,7 +55,7 @@ let adminIdCache: string[] | null = null;
 async function adminIds(): Promise<string[]> {
   if (adminIdCache) return adminIdCache;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
+  const { data } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").is("revoked_at", null);
   adminIdCache = Array.from(new Set((data ?? []).map((r) => r.user_id as string)));
   return adminIdCache;
 }

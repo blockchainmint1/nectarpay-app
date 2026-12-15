@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { listUnfinishedStores, type SetupStage, type UnfinishedStore } from "@/lib/admin-setup.functions";
+import { toCsv } from "@/lib/csv";
 
 export const Route = createFileRoute("/_authenticated/admin/setup")({
   component: AdminSetup,
@@ -43,13 +44,12 @@ function AdminSetup() {
     toast.success("Emails copied");
   };
   const csv = () => {
-    const head = "store,owner_email,city,stage,terminal,sales,last_sale,created\n";
-    const body = rows.map((r: UnfinishedStore) =>
-      [r.name, r.owner_email, r.city, r.stage, r.has_terminal ? "yes" : "no", r.sales, r.last_sale_at ?? "", r.created_at]
-        .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","),
-    ).join("\n");
+    const content = toCsv(
+      ["store", "owner_email", "city", "stage", "terminal", "sales", "last_sale", "created"],
+      rows.map((r: UnfinishedStore) => [r.name, r.owner_email, r.city, r.stage, r.has_terminal ? "yes" : "no", r.sales, r.last_sale_at ?? "", r.created_at]),
+    );
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([head + body], { type: "text/csv" }));
+    a.href = URL.createObjectURL(new Blob([content], { type: "text/csv" }));
     a.download = "unfinished-setups.csv";
     a.click();
   };

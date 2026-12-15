@@ -547,6 +547,34 @@
       "when": 1797297484517,
       "tag": "0077_enforce_plan_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797357846237,
+      "tag": "0078_closed_account_access_denial",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797358017644,
+      "tag": "0079_invite_limits_directory_first_listed",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797358129653,
+      "tag": "0080_store_invites_shared_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797358521967,
+      "tag": "0081_verify_closed_accounts_invites_plan",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { neutralizeCsvText } from "./csv";
 import { z } from "zod";
 
 export const customerContactSchema = z.object({
@@ -35,8 +36,7 @@ export function aggregateCustomers(sales: CustomerSale[], consents: CustomerCons
 }
 export function customersCsv(rows: ReturnType<typeof aggregateCustomers>, storeNames: Record<string, string>) {
   const cell = (value: unknown) => {
-    let s = String(value ?? "");
-    if (/^[=+@\-\t\r]/.test(s)) s = `'${s}`;
+    const s = typeof value === "number" ? String(value) : neutralizeCsvText(String(value ?? ""));
     return `"${s.replace(/"/g, '""')}"`;
   };
   return [["Store", "Email", "Purchases", "Total spent", "First purchase", "Last purchase", "Payment methods", "Marketing opt-in", "Consent date"], ...rows.map(c => [storeNames[c.storeId] ?? c.storeId, c.email, c.purchases, Object.entries(c.totals).map(([currency, value]) => `${value.toFixed(2)} ${currency}`).join("; "), c.firstPurchase, c.lastPurchase, c.methods.join("; "), c.optedIn ? "Yes" : "No", c.consentedAt])].map(row => row.map(cell).join(",")).join("\r\n");

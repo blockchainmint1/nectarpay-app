@@ -1,5 +1,17 @@
 # Roadmap
 
+## Auditor's ten fix groups (Dec 15)
+- [x] Closed accounts denied everywhere: active-account helpers, restrictive rule on every protected table, revocation columns (200 roles, 17 memberships marked revoked, rows kept), 319 old sessions ended, closure fields locked, closure fails loudly, server functions refuse closed callers. Live in the database.
+- [x] Billing helpers server-only; plan trigger refuses inconclusive status; owner banner and shopper wording for a paused plan.
+- [x] Public live stats no longer carry sale IDs; directory removals say only "removed"; first-listed date recorded going forward.
+- [x] Team invitation limits (20/5 per person, 50/10 per store, admins exempt per person), escaped store names, one-statement multi-store invites (shared-link index fixed).
+- [x] One CSV writer for all exports; terminal pairing and app downloads limited to NectarPay's three addresses.
+- [x] Rollback-only database check (scripts/verify-closed-accounts-invites-plan.sql) and unit tests.
+- [ ] Publish the app-code half after independent auditor approval (database half is already live).
+- [ ] After publishing: download the terminal app on a real Android device from app.nectar-pay.com/pos-apk and /pos-apk-new, and pair one terminal by QR and by typed code.
+- [ ] Skipped on purpose: 15-minute sign-in sessions (hosted setting, would sign merchants and terminals out more often); backfilling first-listed dates needs an export from NectarGive (Chad).
+- [ ] Nectar Give Wallet: list named merchants without a map pin (needs that project opened).
+
 ## Serious-finding safeguards (Dec 14)
 - [x] Review all seven against current code and live guards; preserve intentional hidden Fast Start activation and shareable guest checkout.
 - [x] Enforce preset-only prices, reject false/inconclusive basic screening and basic-as-advanced downgrade, disable unfinished advanced handoff, refuse first receipt-email claims after payment, and fail closed on payment activity checks with conditional selection/clear writes; require manager authority before merchant invoice creation/resend.
