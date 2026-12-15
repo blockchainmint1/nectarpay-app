@@ -540,6 +540,13 @@
       "when": 1797275483217,
       "tag": "0076_verify_invoice_email_allowances",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797297484517,
+      "tag": "0077_enforce_plan_limits",
+      "breakpoints": true
     }
   ]
 }
