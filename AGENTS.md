@@ -47,4 +47,3 @@
 - Replacing a store's wallet key resets its address counter (DB trigger reset_address_index_on_xpub_change), so the first sale on the new wallet lands on address #1; re-entering a key the store used before keeps the counter. Why: wallets only scan ~20 empty addresses ahead, and reusing a former wallet's addresses would mix up payments.
 - Fast Start review uses MFA-checked server operations and atomic DB guards; new directory listings need approval, release preserves history and refuses used stores. Why: public coin IDs prove neither ownership nor business identity.
 - Directory map pins: see src/lib/AGENTS.md (store geocoding).
-- Plan limits: only invoice insert/paid triggers (migration 0077) enforce and count; no app-code checks.

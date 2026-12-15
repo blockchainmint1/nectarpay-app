@@ -39,3 +39,4 @@
 - The v1 webhooks history never returns the remote server's reply body, only NectarPay's own notes. Why: the outbox must not become a public-host probe.
 
 - Email-code auth on /auth and onboarding requires a fresh Turnstile token and passes it to Cloud Auth; only TURNSTILE_API is public, TURNSTILE_SECRET stays private and must be configured in hosted CAPTCHA settings after audited publication. Why: browser checks alone cannot block direct signup API calls.
+- Plan limits: only the invoice insert/paid triggers (migration 0077) enforce plan limits and count usage; never add app-code checks or counter writes. Why: every sale path inherits one rule.
