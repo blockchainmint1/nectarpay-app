@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 import { createHash } from "crypto";
 
 export const getLatestPosRelease = createServerFn({ method: "GET" }).handler(async () => {
@@ -37,21 +38,10 @@ export const getLatestPosRelease = createServerFn({ method: "GET" }).handler(asy
 
 const VERSION_RE = /nectar-pos-(\d+\.\d+\.\d+)\.apk$/i;
 
-async function assertAdmin(context: { supabase: any; userId: string }) {
-  const { data, error } = await context.supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", context.userId)
-    .eq("role", "admin")
-    .is("revoked_at", null)
-    .maybeSingle();
-  if (error || !data) throw new Error("Forbidden: admin only");
-}
-
 export const listPosReleases = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("pos_releases")
@@ -77,7 +67,7 @@ export const uploadPosRelease = createServerFn({ method: "POST" })
     return { file, filename, notes };
   })
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    await requireAdmin(context);
     const version = data.filename.match(VERSION_RE)![1];
     const objectPath = `nectar-pos-${version}.apk`;
     const apkPath = `pos-releases/${objectPath}`;
@@ -126,7 +116,7 @@ export const deletePosRelease = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rel } = await supabaseAdmin
       .from("pos_releases")

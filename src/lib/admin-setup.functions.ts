@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export type SetupStage = "no_wallet" | "coins_off" | "stopped";
 
@@ -20,9 +21,7 @@ export type UnfinishedStore = {
 export const listUnfinishedStores = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<UnfinishedStore[]> => {
-    // Verify admin through the caller's own RLS-scoped session.
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) throw new Response("Forbidden", { status: 403 });
+    await requireAdmin(context);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: stores, error } = await supabaseAdmin

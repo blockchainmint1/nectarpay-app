@@ -904,7 +904,8 @@ function TangemTapButton({ invoiceId }: { invoiceId: string }) {
     console.info("[tangem] scan start · invoice", invoiceId);
     try {
       const card = await Tangem.scan();
-      console.info("[tangem] scan OK", { cardId: card.cardId, ethAddress: card.ethAddress });
+      // Never show the customer's card ID or address in the on-device debug log.
+      console.info("[tangem] scan OK");
       setPhase("starting");
       const intent = await start({
         data: { invoiceId, cardPublicKey: card.publicKey, cardId: card.cardId },

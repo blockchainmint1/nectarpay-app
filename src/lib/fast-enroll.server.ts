@@ -29,7 +29,9 @@ export async function coinTaken(coinId: string): Promise<boolean> {
 
 /** How many enrollments came from this address in the last `minutes`. */
 export async function enrollmentsFromIp(ip: string, minutes: number): Promise<number> {
-  const { data, error } = await publicClient().rpc("fast_enrollment_ip_recent", { _ip: ip, _minutes: minutes });
+  // Server key only: the count is closed to browser roles so nobody can look up another visitor's activity.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("fast_enrollment_ip_recent", { _ip: ip, _minutes: minutes });
   if (error) throw new Error(error.message);
   return typeof data === "number" ? data : 0;
 }

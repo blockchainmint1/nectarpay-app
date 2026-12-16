@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 import { fastConsentSchema, fastConsentRecord } from "@/lib/fast-consent";
 import { parseSignatureDataUrl } from "@/lib/sale-signature";
 import { fastSignatureDataUrl, removeFastSignature, storeFastSignature } from "@/lib/fast-consent.server";
@@ -18,11 +19,6 @@ import {
 } from "@/lib/fast-enroll";
 
 const CSC_LOOKUP = "https://admin.coldstoragecoins.com/api/public/v5/coin-details";
-
-async function assertAdmin(ctx: { supabase: any; userId: string }) {
-  const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
-  if (!data) throw new Response("Forbidden", { status: 403 });
-}
 
 export type CoinCheck =
   | { ok: true; coinId: string; address: string; chain: string | null; product: string | null; taken: boolean }
@@ -169,7 +165,7 @@ export const submitFastEnrollment = createServerFn({ method: "POST" })
 export const listFastEnrollments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context);
+    await requireAdmin(context);
     const { data } = await context.supabase
       .from("fast_enrollments")
       .select(
@@ -185,7 +181,7 @@ export const activateFastEnrollment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error: readError } = await supabaseAdmin.from("fast_enrollments").select("coin_id, tsd_address").eq("id", data.id).single();
     if (readError || !row) throw new Error("Enrollment not found.");
@@ -206,7 +202,7 @@ export const fastEnrollmentSignature = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error: readError } = await supabaseAdmin
       .from("fast_enrollments")
@@ -225,9 +221,7 @@ export const reviewFastEnrollment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), action: z.enum(["approve_directory", "release"]) }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
-    const { data: mfa, error: mfaError } = await context.supabase.rpc("mfa_ok");
-    if (mfaError || mfa !== true) throw new Error("Complete two-step verification before reviewing this enrollment.");
+    await requireAdmin(context);
     const { starterManagerId } = await import("./fast-welcome.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("review_fast_enrollment", {

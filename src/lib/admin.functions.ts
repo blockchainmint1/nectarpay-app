@@ -1,24 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-/** Throws 403 if caller is not an admin. */
-async function assertAdmin(userId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .is("revoked_at", null)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) throw new Response("Forbidden", { status: 403 });
-}
+import { requireAdmin } from "@/lib/admin-guard";
 
 export const getAdminOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const [users, stores, invoices, wallets] = await Promise.all([
@@ -46,7 +33,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
 export const listAdminUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: profiles, error } = await supabaseAdmin
@@ -86,7 +73,7 @@ export const listAdminUsers = createServerFn({ method: "GET" })
 export const listAdminStores = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: stores, error } = await supabaseAdmin
       .from("stores")
@@ -156,7 +143,7 @@ export const updateAdminStore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { store_id: string; market?: string | null; rep?: string | null; notes?: string | null }) => d)
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const patch: { admin_market?: string | null; admin_rep?: string | null; admin_notes?: string | null } = {};
     if (data.market !== undefined) patch.admin_market = data.market || null;
@@ -171,7 +158,7 @@ export const setAccountActive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { user_id: string; active: boolean; reason?: string | null }) => d)
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     if (data.user_id === context.userId) {
       throw new Error("You cannot deactivate your own account.");
     }
@@ -185,7 +172,7 @@ export const listAdminMerchants = createServerFn({ method: "GET" })
 
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: allStores, error } = await supabaseAdmin
@@ -304,7 +291,7 @@ export const listAdminMerchants = createServerFn({ method: "GET" })
 export const listAdminInvoices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("invoices")

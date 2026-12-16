@@ -217,7 +217,7 @@ export async function registerEvmAddressEverywhere(address: string): Promise<voi
   await Promise.all(
     SUPPORTED_EVM_CHAINS.map((c) =>
       registerAddressForChain(c, address).catch((e) => {
-        console.error(`[alchemy-notify] register ${c} ${address} failed:`, e);
+        console.error(`[alchemy-notify] register ${c} …${address.slice(-4)} failed:`, e instanceof Error ? e.message : "unknown");
       }),
     ),
   );

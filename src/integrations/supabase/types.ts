@@ -3764,6 +3764,7 @@ export type Database = {
         Args: { _id: string; _manager: string }
         Returns: string
       }
+      admin_mfa_ok: { Args: Record<PropertyKey, never>; Returns: boolean }
       api_rate_hit: { Args: { _key_id: string }; Returns: number }
       api_store_rate_hit: { Args: { _store_id: string }; Returns: number }
       apply_nectargive_snapshot: {

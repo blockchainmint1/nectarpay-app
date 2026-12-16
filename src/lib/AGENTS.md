@@ -51,3 +51,5 @@
 - Public live stats rows are built by toPublicRecentSale (live-stats-dto.ts) and carry no sale ID; rows are keyed by time plus transaction hash. Why: a sale ID opens that sale's checkout page.
 - Directory removals carry the single status "removed"; stores.first_listed_at is stamped by triggers from 2026-12-15 on and is not yet used to filter removals. Why: partners must still hear about every delisting until listing history is complete.
 - src/lib/plan-limit.ts only explains the database's P0402 refusal (merchant wording vs shopper wording) and feeds the owner banner; it never decides. Why: plan rules stay in the invoice triggers.
+- Every platform-admin server function gates on requireAdmin (src/lib/admin-guard.ts): admin role plus the strict admin_mfa_ok() database check, both asked as the caller; never a local role check or the lenient mfa_ok(). Why: mfa_ok() passes accounts with no second factor, and the browser gate is not a control.
+- Logs never carry a whole wallet/deposit address, card ID, IP or email address; use src/lib/log-redact.ts. Why: logs are a shared surface.

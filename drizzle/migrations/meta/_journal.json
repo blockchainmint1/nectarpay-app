@@ -575,6 +575,13 @@
       "when": 1797358521967,
       "tag": "0081_verify_closed_accounts_invites_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797384736997,
+      "tag": "0082_admin_strict_second_step_and_affiliate_revoke",
+      "breakpoints": true
     }
   ]
 }

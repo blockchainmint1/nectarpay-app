@@ -1,18 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-async function assertAdmin(userId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .is("revoked_at", null)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) throw new Response("Forbidden", { status: 403 });
-}
+import { requireAdmin } from "@/lib/admin-guard";
 
 export interface LightningAdminStatus {
   configured: boolean;
@@ -87,7 +75,7 @@ async function btcUsdRate(): Promise<number | null> {
 export const getLightningAdminStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<LightningAdminStatus> => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const ln = await import("@/lib/chains/lightning.server");
 
@@ -197,7 +185,7 @@ export const getLightningAdminStatus = createServerFn({ method: "GET" })
 export const getLightningDepositAddress = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const ln = await import("@/lib/chains/lightning.server");
     return { address: await ln.lndNewAddress() };
   });
@@ -217,7 +205,7 @@ export const openLightningChannel = createServerFn({ method: "POST" })
     return { pubkey: match[1]!, host: match[2]!, amountSats, satPerVbyte };
   })
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const ln = await import("@/lib/chains/lightning.server");
     await ln.lndConnectPeer(data.pubkey, data.host);
     const txid = await ln.lndOpenChannel(data.pubkey, data.amountSats, data.satPerVbyte);
@@ -228,7 +216,7 @@ export const openLightningChannel = createServerFn({ method: "POST" })
 export const runLightningWatcher = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { runLightningWatcherTick } = await import("@/lib/lightning.server");
     return runLightningWatcherTick();
   });
@@ -237,7 +225,7 @@ export const runLightningWatcher = createServerFn({ method: "POST" })
 export const runLightningSweep = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { runLightningSweepTick } = await import("@/lib/lightning.server");
     return runLightningSweepTick();
   });
@@ -246,7 +234,7 @@ export const runLightningSweep = createServerFn({ method: "POST" })
 export const getLightningEnabled = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
       .from("platform_settings")
@@ -260,7 +248,7 @@ export const setLightningEnabled = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { enabled: boolean }) => ({ enabled: !!input.enabled }))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("platform_settings")

@@ -4,6 +4,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export type MemberHeatPoint = { lat: number; lng: number; count: number };
 export type TopState = { state: string; count: number };
@@ -20,11 +21,7 @@ export const getMemberHeatPoints = createServerFn({ method: "GET" })
       topStates: TopState[];
       topMetros: TopMetro[];
     }> => {
-      const { data: isAdmin } = await context.supabase.rpc("has_role", {
-        _user_id: context.userId,
-        _role: "admin",
-      });
-      if (!isAdmin) throw new Error("Forbidden");
+      await requireAdmin(context);
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const pageSize = 1000;

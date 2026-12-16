@@ -1,5 +1,15 @@
 # Roadmap
 
+## Scan triage fixes on 1ad8a911 (Dec 16)
+- [x] Strict admin second step: one shared gate (admin role + two-step set up and completed) on every admin server function and on a platform admin changing another store's wallet keys; clear "set up two-step" screen in Admin. Not published.
+- [x] Affiliate click counter closed to signed-in users again (live in the database); enrollment counter now read with the server key (not published).
+- [x] Logs no longer carry whole wallet/deposit addresses, card IDs, terminal IPs or staff email addresses.
+- [x] Live-stats finding re-verified on the published site and marked fixed.
+- [ ] Bobby: turn on two-step sign-in for bobby@honest.money BEFORE publishing, or that account is locked out of Admin.
+- [ ] Publish after auditor approval; then close the enrollment counter to visitors (doing it earlier would switch off the per-address enrollment limit on the published site) and have Bobby confirm Admin opens with his code.
+- [ ] Not done, auditor's lower items: per-address limit on the public referral click link (no standard limiter on this backend), email quotas for terminal receipts and the lead form, confidentiality decision on knowledge/legal draft pages.
+- [ ] For the auditor: admin table rules in the database still accept an admin session without the second step when called directly; sign-in by an allow-listed admin wallet still grants the admin role automatically.
+
 ## Auditor's ten fix groups (Dec 15)
 - [x] Closed accounts denied everywhere: active-account helpers, restrictive rule on every protected table, revocation columns (200 roles, 17 memberships marked revoked, rows kept), 319 old sessions ended, closure fields locked, closure fails loudly, server functions refuse closed callers. Live in the database.
 - [x] Billing helpers server-only; plan trigger refuses inconclusive status; owner banner and shopper wording for a paused plan.

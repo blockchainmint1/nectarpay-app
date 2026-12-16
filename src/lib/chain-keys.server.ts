@@ -47,6 +47,9 @@ export async function authorizeKeyChange(
 
   let actingAsAdmin = false;
   if (store.owner_id !== userId && isAdmin === true) {
+    // A platform admin on someone else's store needs the strict check: two-step set up and done.
+    const { requireAdminSecondStep } = await import("@/lib/admin-guard");
+    await requireAdminSecondStep(supabase);
     const { data: membership } = await supabase
       .from("store_members")
       .select("role")

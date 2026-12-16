@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
+import { AdminSecondStepGate } from "@/components/admin/second-step-gate";
 
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -102,7 +103,9 @@ function AdminLayout() {
           </div>
         </div>
         <div className="mx-auto max-w-7xl px-4 py-6 pb-[calc(72px+env(safe-area-inset-bottom))] sm:px-6 md:py-8 md:pb-8">
-          <Outlet />
+          <AdminSecondStepGate>
+            <Outlet />
+          </AdminSecondStepGate>
         </div>
         <MobileTabBar
           items={[

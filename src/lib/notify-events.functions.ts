@@ -3,6 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { logEmailDomain } from "@/lib/log-redact";
 
 const SITE_NAME = "NectarPay";
 const SENDER_DOMAIN = "notify.nectar-pay.com";
@@ -35,7 +36,7 @@ async function enqueueAdmin(
       idempotencyKey: `${idempotencyKey}:${to}`,
     });
     if (!res.ok) {
-      console.error("[notify-events] send failed", { label, to, error: res.error });
+      console.error("[notify-events] send failed", { label, to: logEmailDomain(to), error: res.error });
     }
   }
 }

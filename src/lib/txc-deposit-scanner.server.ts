@@ -4,6 +4,7 @@
 import { TXC_NETWORK } from "./chains/networks";
 import { getAddressTxs, getTipHeight, extractIncoming } from "./chains/btc-like.server";
 import { notifyUser } from "./notify.server";
+import { logTail } from "./log-redact";
 
 export async function scanTxcDeposits(): Promise<{ scanned: number; credited: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -23,7 +24,7 @@ export async function scanTxcDeposits(): Promise<{ scanned: number; credited: nu
     try {
       txs = await getAddressTxs(TXC_NETWORK, a.address);
     } catch (e) {
-      console.error(`TXC fetch failed for ${a.address}`, e);
+      console.error(`TXC fetch failed for address ${logTail(a.address)}`, e instanceof Error ? e.message : "unknown");
       continue;
     }
     const incoming = extractIncoming(txs, a.address, tip);

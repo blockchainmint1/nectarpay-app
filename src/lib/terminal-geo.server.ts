@@ -51,12 +51,12 @@ async function lookupGeo(ip: string): Promise<GeoLookup | null> {
           country: data.country ?? null,
         };
       }
-      console.warn("[geoip] ipwho.is returned success=false for", ip, data);
+      console.warn("[geoip] ipwho.is returned success=false");
     } else {
-      console.warn("[geoip] ipwho.is non-OK", res.status, "for", ip);
+      console.warn("[geoip] ipwho.is non-OK", res.status);
     }
   } catch (e) {
-    console.warn("[geoip] ipwho.is failed for", ip, e instanceof Error ? e.message : e);
+    console.warn("[geoip] ipwho.is failed", e instanceof Error ? e.name : "unknown");
   }
 
   // Fallback: ipapi.co
@@ -69,7 +69,7 @@ async function lookupGeo(ip: string): Promise<GeoLookup | null> {
     });
     clearTimeout(timeout);
     if (!res.ok) {
-      console.warn("[geoip] ipapi.co non-OK", res.status, "for", ip);
+      console.warn("[geoip] ipapi.co non-OK", res.status);
       return null;
     }
     const data = (await res.json()) as {
@@ -85,7 +85,7 @@ async function lookupGeo(ip: string): Promise<GeoLookup | null> {
       country: data.country_name ?? null,
     };
   } catch (e) {
-    console.warn("[geoip] ipapi.co failed for", ip, e instanceof Error ? e.message : e);
+    console.warn("[geoip] ipapi.co failed", e instanceof Error ? e.name : "unknown");
     return null;
   }
 }

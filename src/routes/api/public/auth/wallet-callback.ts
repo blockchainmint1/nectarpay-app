@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { randomBytes } from "crypto";
 import { z } from "zod";
+import { logTail } from "@/lib/log-redact";
 import { authDomainFromRequest, matchesIssuedWalletMessage } from "@/lib/wallet-auth-shared";
 
 const CORS = {
@@ -140,17 +141,18 @@ export const Route = createFileRoute("/api/public/auth/wallet-callback")({
           } catch (e) {
             recovered = `recover_failed: ${(e as Error).message}`;
           }
+          // Logs carry only the last characters of any wallet address, never the
+          // whole address, the signed message or the list of recovered candidates.
           console.error("[wallet-callback] bad signature", {
-            address,
+            address: logTail(address),
             messageLen: message.length,
-            messagePreview: message.slice(0, 60),
-            messageBytesHex: Buffer.from(message, "utf8").toString("hex").slice(0, 160),
-            signaturePrefix: signature.slice(0, 10),
-            recovered,
+            signatureLen: signature.length,
+            recovered: logTail(recoveredAddress),
+            recoverFailed: typeof recovered === "string",
           });
           // Do NOT leak the recovered address back to the caller — it would
           // disclose third-party wallet ownership to anyone who can hit this
-          // endpoint. The recovered address is already in server logs above.
+          // endpoint.
           return Response.json({ error: "bad signature" }, { status: 401, headers: CORS });
 
         }

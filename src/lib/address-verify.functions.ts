@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 import type { VerifyMatch, VerifyResult } from "./address-verify.server";
 
 export type { VerifyMatch, VerifyResult };
@@ -16,11 +17,7 @@ export const verifyCryptoLookup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => Input.parse(d))
   .handler(async ({ data, context }): Promise<VerifyResult> => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (!isAdmin) throw new Response("Forbidden", { status: 403 });
+    await requireAdmin(context);
     const { runVerify } = await import("./address-verify.server");
     return runVerify(data.query, null, { includeOwnerEmail: true });
   });
