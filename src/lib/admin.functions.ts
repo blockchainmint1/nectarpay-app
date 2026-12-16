@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { requireAdmin } from "@/lib/admin-guard";
+import { requireAdmin, requireFreshAdminCode } from "@/lib/admin-guard";
 
 export const getAdminOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -159,6 +159,8 @@ export const setAccountActive = createServerFn({ method: "POST" })
   .inputValidator((d: { user_id: string; active: boolean; reason?: string | null }) => d)
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
+    // Closing or reopening an account needs a code entered just now, not only at sign-in.
+    requireFreshAdminCode(context.claims);
     if (data.user_id === context.userId) {
       throw new Error("You cannot deactivate your own account.");
     }

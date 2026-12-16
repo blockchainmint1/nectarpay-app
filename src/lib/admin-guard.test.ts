@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { ADMIN_SECOND_STEP_MESSAGE, adminGuardDecision, requireAdmin } from "./admin-guard";
+import {
+  ADMIN_SECOND_STEP_MESSAGE,
+  FRESH_CODE_WINDOW_SECONDS,
+  adminGuardDecision,
+  hasFreshCode,
+  requireAdmin,
+} from "./admin-guard";
 
 const ok = { data: true, error: null };
 const no = { data: false, error: null };
@@ -43,5 +49,33 @@ describe("admin guard", () => {
     const supabase = client({ has_role: no, admin_mfa_ok: ok });
     await expect(requireAdmin({ supabase, userId: "u" })).rejects.toBeInstanceOf(Response);
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("fresh code for closing or reopening an account", () => {
+  const now = 1_800_000_000;
+  const totp = (ts: number) => ({ amr: [{ method: "otp", timestamp: now }, { method: "totp", timestamp: ts }] });
+
+  it("accepts a code entered just now", () => {
+    expect(hasFreshCode(totp(now - 10), now)).toBe(true);
+    expect(hasFreshCode(totp(now - FRESH_CODE_WINDOW_SECONDS), now)).toBe(true);
+  });
+
+  it("refuses a code from earlier in the session", () => {
+    expect(hasFreshCode(totp(now - FRESH_CODE_WINDOW_SECONDS - 1), now)).toBe(false);
+    expect(hasFreshCode(totp(now - 3600), now)).toBe(false);
+  });
+
+  it("refuses a sign-in with no authenticator code at all", () => {
+    expect(hasFreshCode({ amr: [{ method: "otp", timestamp: now }] }, now)).toBe(false);
+    expect(hasFreshCode({ amr: [{ method: "password", timestamp: now }] }, now)).toBe(false);
+    expect(hasFreshCode({}, now)).toBe(false);
+    expect(hasFreshCode(null, now)).toBe(false);
+  });
+
+  it("refuses odd or future-dated entries", () => {
+    expect(hasFreshCode({ amr: ["totp"] }, now)).toBe(false);
+    expect(hasFreshCode({ amr: [{ method: "totp", timestamp: "now" }] }, now)).toBe(false);
+    expect(hasFreshCode(totp(now + 3600), now)).toBe(false);
   });
 });

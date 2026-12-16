@@ -1,5 +1,9 @@
 # Roadmap
 
+## Account closure confirmation (Dec 16)
+- [x] Closing or reopening another account needs the admin's tap plus a new authenticator code (5-minute window), checked on the server. Not published; awaits auditor approval.
+- [ ] Bobby: after publishing, close and reopen one throwaway account to confirm the code step on the live site.
+
 ## Auditor's follow-ons to ccad441d (Dec 16)
 - [x] Listed admin wallets no longer receive the admin role at sign-in; admin comes only from an explicit role row. Not published.
 - [x] Fast Start enrollment refuses with a retry message when its per-address limit cannot be checked, instead of waiving it. Not published.

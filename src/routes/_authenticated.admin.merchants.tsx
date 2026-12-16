@@ -9,6 +9,7 @@ import { sortRows, toggleSort, type SortAccessors, type SortState } from "@/lib/
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -63,19 +64,36 @@ function AdminMerchants() {
   const [sort, setSort] = useState<SortState<MerchantSortKey>>({ key: "signed_up", dir: "desc" });
   const [target, setTarget] = useState<Merchant | null>(null);
   const [reason, setReason] = useState("");
+  const [confirmCode, setConfirmCode] = useState("");
   const [sticker, setSticker] = useState<{ code: string; name: string; qr: string } | null>(null);
   const deactivateFn = useServerFn(setAccountActive);
 
   const accountMut = useMutation({
-    mutationFn: (vars: { user_id: string; active: boolean; reason: string }) =>
-      deactivateFn({ data: vars }),
+    mutationFn: async (vars: { user_id: string; active: boolean; reason: string; code: string }) => {
+      // Confirmation: a new authenticator code, checked before the request is sent.
+      const { data: factors, error: factorErr } = await supabase.auth.mfa.listFactors();
+      const factor = factors?.totp?.find((f) => f.status === "verified");
+      if (factorErr || !factor) {
+        throw new Error("Two-step sign-in is not set up on this admin account.");
+      }
+      const { error: codeErr } = await supabase.auth.mfa.challengeAndVerify({
+        factorId: factor.id,
+        code: vars.code,
+      });
+      if (codeErr) throw new Error("That code was not accepted. Wait for a new one and try again.");
+      return deactivateFn({ data: { user_id: vars.user_id, active: vars.active, reason: vars.reason } });
+    },
     onSuccess: (_res, vars) => {
       toast.success(vars.active ? "Account reactivated" : "Account deactivated and personal info wiped");
       setTarget(null);
       setReason("");
+      setConfirmCode("");
       qc.invalidateQueries({ queryKey: ["admin-merchants"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      setConfirmCode("");
+      toast.error(e.message);
+    },
   });
 
   const { data, isLoading, error } = useQuery({ queryKey: ["admin-merchants"], queryFn: () => fn() });
@@ -357,7 +375,15 @@ function AdminMerchants() {
         </table>
       </div>
 
-      <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
+      <Dialog
+        open={!!target}
+        onOpenChange={(o) => {
+          if (!o) {
+            setTarget(null);
+            setConfirmCode("");
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -394,20 +420,44 @@ function AdminMerchants() {
               placeholder="Internal reason (audit log only)…"
               rows={3}
             />
+            <div className="space-y-1 pt-2">
+              <Label htmlFor="account-confirm-code">Confirm with your authenticator code</Label>
+              <Input
+                id="account-confirm-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={confirmCode}
+                onChange={(e) => setConfirmCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="123456"
+                className="font-mono tracking-[0.3em]"
+              />
+              <p className="text-xs text-muted-foreground">
+                Enter a new 6-digit code from your authenticator app. Nothing happens until it is
+                accepted.
+              </p>
+            </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setTarget(null)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setTarget(null);
+                setConfirmCode("");
+              }}
+            >
               Cancel
             </Button>
             <Button
               variant={target?.deactivated_at ? "default" : "destructive"}
-              disabled={accountMut.isPending}
+              disabled={accountMut.isPending || confirmCode.length !== 6}
               onClick={() =>
                 target &&
                 accountMut.mutate({
                   user_id: target.owner_id,
                   active: !!target.deactivated_at,
                   reason,
+                  code: confirmCode,
                 })
               }
             >
