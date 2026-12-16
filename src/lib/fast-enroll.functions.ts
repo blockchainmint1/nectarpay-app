@@ -109,9 +109,10 @@ export const submitFastEnrollment = createServerFn({ method: "POST" })
 
     const ip = visitorIp();
     if (ip) {
+      // The count is read with the server key, so a failure means something is wrong: refuse rather than waive the limit.
       const recent = await enrollmentsFromIp(ip, ENROLL_IP_WINDOW_MIN).catch((err) => {
         console.error("enrollment throttle lookup failed", err);
-        return 0;
+        throw new Error("We couldn't start your enrollment just now. Please try again in a minute.");
       });
       if (!ipWithinLimit(recent, ENROLL_IP_MAX)) {
         throw new Error("Too many enrollments from here right now. Try again in a little while.");

@@ -1,5 +1,13 @@
 # Roadmap
 
+## Auditor's follow-ons to ccad441d (Dec 16)
+- [x] Listed admin wallets no longer receive the admin role at sign-in; admin comes only from an explicit role row. Not published.
+- [x] Fast Start enrollment refuses with a retry message when its per-address limit cannot be checked, instead of waiving it. Not published.
+- [x] Two follow-on database changes drafted, NOT applied: scripts/pending/01 (close the enrollment counter to visitors) and 02 (admin role in the database requires the second step).
+- [ ] BLOCKING, Bobby: turn on two-step sign-in for bobby@honest.money (0 factors as of Dec 16 01:40 UTC). Nothing publishes before this.
+- [ ] Then: confirm Admin opens with the code on that account, publish, apply scripts/pending 01 and 02, remove the ADMIN_WALLETS setting (it is populated; both admins hold their role rows directly).
+- [ ] Auditor's suggestion, not built: periodic grant-audit query in the verification script.
+
 ## Scan triage fixes on 1ad8a911 (Dec 16)
 - [x] Strict admin second step: one shared gate (admin role + two-step set up and completed) on every admin server function and on a platform admin changing another store's wallet keys; clear "set up two-step" screen in Admin. Not published.
 - [x] Affiliate click counter closed to signed-in users again (live in the database); enrollment counter now read with the server key (not published).

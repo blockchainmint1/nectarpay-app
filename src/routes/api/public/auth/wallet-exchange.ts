@@ -107,19 +107,7 @@ export const Route = createFileRoute("/api/public/auth/wallet-exchange")({
             .insert({ wallet_address: address, user_id: userId, chain: "TXC" });
         }
 
-        // 2. Auto-promote admin if wallet is in env list
-        const admins = (process.env.ADMIN_WALLETS ?? "")
-          .split(",")
-          .map((s) => s.trim().toLowerCase())
-          .filter(Boolean);
-        const isConfiguredAdmin = admins.includes(lowerAddr);
-        if (isConfiguredAdmin) {
-          const { error: roleErr } = await supabaseAdmin
-            .from("user_roles")
-            .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
-          if (roleErr) console.error("[wallet-exchange] admin role upsert failed:", roleErr);
-        }
-
+        // 2. Admin comes only from an explicit, unrevoked role row. A configuration list never grants it.
         const { data: adminRole } = await supabaseAdmin
           .from("user_roles")
           .select("role")
@@ -127,7 +115,7 @@ export const Route = createFileRoute("/api/public/auth/wallet-exchange")({
           .eq("role", "admin")
           .is("revoked_at", null)
           .maybeSingle();
-        const isAdmin = isConfiguredAdmin || Boolean(adminRole);
+        const isAdmin = Boolean(adminRole);
 
         // 3. Update last_login (the challenge was already atomically consumed).
         await supabaseAdmin
