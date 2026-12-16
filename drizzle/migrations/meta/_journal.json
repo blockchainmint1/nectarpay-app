@@ -596,6 +596,13 @@
       "when": 1797441267721,
       "tag": "0084_has_role_admin_requires_second_step",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797441391630,
+      "tag": "0085_reverify_closed_accounts_invites_plan",
+      "breakpoints": true
     }
   ]
 }

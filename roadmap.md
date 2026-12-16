@@ -4,8 +4,9 @@
 - [x] Listed admin wallets no longer receive the admin role at sign-in; admin comes only from an explicit role row. Not published.
 - [x] Fast Start enrollment refuses with a retry message when its per-address limit cannot be checked, instead of waiving it. Not published.
 - [x] Two follow-on database changes drafted, NOT applied: scripts/pending/01 (close the enrollment counter to visitors) and 02 (admin role in the database requires the second step).
-- [ ] BLOCKING, Bobby: turn on two-step sign-in for bobby@honest.money (0 factors as of Dec 16 01:40 UTC). Nothing publishes before this.
-- [ ] Then: confirm Admin opens with the code on that account, publish, apply scripts/pending 01 and 02, remove the ADMIN_WALLETS setting (it is populated; both admins hold their role rows directly).
+- [x] Blocker removed a different way: Bobby had bobby@honest.money's admin role revoked; bobby@blockchainmint.com (two-step on) is the only admin.
+- [x] Dec 16: feb95634 published (02:16 UTC); enrollment counter closed to visitors (0083); admin role in the database requires the second step (0084); ADMIN_WALLETS setting deleted; verification re-run and passed (0085).
+- [ ] Bobby: confirm Admin opens after entering the code on bobby@blockchainmint.com; one real Fast Start enrollment on the live site not yet tried.
 - [ ] Auditor's suggestion, not built: periodic grant-audit query in the verification script.
 
 ## Scan triage fixes on 1ad8a911 (Dec 16)
@@ -13,10 +14,7 @@
 - [x] Affiliate click counter closed to signed-in users again (live in the database); enrollment counter now read with the server key (not published).
 - [x] Logs no longer carry whole wallet/deposit addresses, card IDs, terminal IPs or staff email addresses.
 - [x] Live-stats finding re-verified on the published site and marked fixed.
-- [ ] Bobby: turn on two-step sign-in for bobby@honest.money BEFORE publishing, or that account is locked out of Admin.
-- [ ] Publish after auditor approval; then close the enrollment counter to visitors (doing it earlier would switch off the per-address enrollment limit on the published site) and have Bobby confirm Admin opens with his code.
 - [ ] Not done, auditor's lower items: per-address limit on the public referral click link (no standard limiter on this backend), email quotas for terminal receipts and the lead form, confidentiality decision on knowledge/legal draft pages.
-- [ ] For the auditor: admin table rules in the database still accept an admin session without the second step when called directly; sign-in by an allow-listed admin wallet still grants the admin role automatically.
 
 ## Auditor's ten fix groups (Dec 15)
 - [x] Closed accounts denied everywhere: active-account helpers, restrictive rule on every protected table, revocation columns (200 roles, 17 memberships marked revoked, rows kept), 319 old sessions ended, closure fields locked, closure fails loudly, server functions refuse closed callers. Live in the database.
