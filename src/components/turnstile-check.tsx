@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getTurnstileSiteKey } from "@/lib/turnstile.functions";
+import { configureTurnstileScript } from "@/lib/turnstile";
 
 type TurnstileApi = {
   ready: (callback: () => void) => void;
@@ -61,10 +62,7 @@ export function TurnstileCheck({ onToken }: { onToken: (token: string) => void }
       const isNew = !script;
       if (!script) {
         script = document.createElement("script");
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        script.async = true;
-        script.defer = true;
-        script.dataset["nectarTurnstile"] = "true";
+        configureTurnstileScript(script);
       }
       loaded = () => render(siteKey);
       script.addEventListener("load", loaded);
