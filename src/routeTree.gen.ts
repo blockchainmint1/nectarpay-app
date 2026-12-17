@@ -185,6 +185,7 @@ import { Route as ApiPublicV1TerminalsInvoiceRouteImport } from './routes/api/pu
 import { Route as ApiPublicV1TerminalsInvoicesRouteImport } from './routes/api/public/v1/terminals/invoices'
 import { Route as ApiPublicV1TerminalsOptionsRouteImport } from './routes/api/public/v1/terminals/options'
 import { Route as ApiPublicV1TerminalsPairRouteImport } from './routes/api/public/v1/terminals/pair'
+import { Route as ApiPublicV1WalletLinkSalesRouteImport } from './routes/api/public/v1/wallet-link/sales'
 import { Route as ApiPublicV1WalletLinkStatusRouteImport } from './routes/api/public/v1/wallet-link/status'
 import { Route as ApiPublicV1InvoicesIdEmailRouteImport } from './routes/api.public.v1.invoices.$id.email'
 import { Route as ApiPublicV1InvoicesIdWebhooksRouteImport } from './routes/api.public.v1.invoices.$id.webhooks'
@@ -1145,6 +1146,12 @@ const ApiPublicV1TerminalsPairRoute =
     path: '/public/v1/terminals/pair',
     getParentRoute: () => ApiRoute,
   } as any)
+const ApiPublicV1WalletLinkSalesRoute =
+  ApiPublicV1WalletLinkSalesRouteImport.update({
+    id: '/sales',
+    path: '/sales',
+    getParentRoute: () => ApiPublicV1WalletLinkRoute,
+  } as any)
 const ApiPublicV1WalletLinkStatusRoute =
   ApiPublicV1WalletLinkStatusRouteImport.update({
     id: '/status',
@@ -1364,6 +1371,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/terminals/invoices': typeof ApiPublicV1TerminalsInvoicesRoute
   '/api/public/v1/terminals/options': typeof ApiPublicV1TerminalsOptionsRoute
   '/api/public/v1/terminals/pair': typeof ApiPublicV1TerminalsPairRoute
+  '/api/public/v1/wallet-link/sales': typeof ApiPublicV1WalletLinkSalesRoute
   '/api/public/v1/wallet-link/status': typeof ApiPublicV1WalletLinkStatusRoute
   '/api/public/v1/invoices/$id/email': typeof ApiPublicV1InvoicesIdEmailRoute
   '/api/public/v1/invoices/$id/webhooks': typeof ApiPublicV1InvoicesIdWebhooksRoute
@@ -1541,6 +1549,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/terminals/invoices': typeof ApiPublicV1TerminalsInvoicesRoute
   '/api/public/v1/terminals/options': typeof ApiPublicV1TerminalsOptionsRoute
   '/api/public/v1/terminals/pair': typeof ApiPublicV1TerminalsPairRoute
+  '/api/public/v1/wallet-link/sales': typeof ApiPublicV1WalletLinkSalesRoute
   '/api/public/v1/wallet-link/status': typeof ApiPublicV1WalletLinkStatusRoute
   '/api/public/v1/invoices/$id/email': typeof ApiPublicV1InvoicesIdEmailRoute
   '/api/public/v1/invoices/$id/webhooks': typeof ApiPublicV1InvoicesIdWebhooksRoute
@@ -1727,6 +1736,7 @@ export interface FileRoutesById {
   '/api/public/v1/terminals/invoices': typeof ApiPublicV1TerminalsInvoicesRoute
   '/api/public/v1/terminals/options': typeof ApiPublicV1TerminalsOptionsRoute
   '/api/public/v1/terminals/pair': typeof ApiPublicV1TerminalsPairRoute
+  '/api/public/v1/wallet-link/sales': typeof ApiPublicV1WalletLinkSalesRoute
   '/api/public/v1/wallet-link/status': typeof ApiPublicV1WalletLinkStatusRoute
   '/api/public/v1/invoices/$id/email': typeof ApiPublicV1InvoicesIdEmailRoute
   '/api/public/v1/invoices/$id/webhooks': typeof ApiPublicV1InvoicesIdWebhooksRoute
@@ -1913,6 +1923,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/terminals/invoices'
     | '/api/public/v1/terminals/options'
     | '/api/public/v1/terminals/pair'
+    | '/api/public/v1/wallet-link/sales'
     | '/api/public/v1/wallet-link/status'
     | '/api/public/v1/invoices/$id/email'
     | '/api/public/v1/invoices/$id/webhooks'
@@ -2090,6 +2101,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/terminals/invoices'
     | '/api/public/v1/terminals/options'
     | '/api/public/v1/terminals/pair'
+    | '/api/public/v1/wallet-link/sales'
     | '/api/public/v1/wallet-link/status'
     | '/api/public/v1/invoices/$id/email'
     | '/api/public/v1/invoices/$id/webhooks'
@@ -2275,6 +2287,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/terminals/invoices'
     | '/api/public/v1/terminals/options'
     | '/api/public/v1/terminals/pair'
+    | '/api/public/v1/wallet-link/sales'
     | '/api/public/v1/wallet-link/status'
     | '/api/public/v1/invoices/$id/email'
     | '/api/public/v1/invoices/$id/webhooks'
@@ -3573,6 +3586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1TerminalsPairRouteImport
       parentRoute: typeof ApiRoute
     }
+    '/api/public/v1/wallet-link/sales': {
+      id: '/api/public/v1/wallet-link/sales'
+      path: '/sales'
+      fullPath: '/api/public/v1/wallet-link/sales'
+      preLoaderRoute: typeof ApiPublicV1WalletLinkSalesRouteImport
+      parentRoute: typeof ApiPublicV1WalletLinkRoute
+    }
     '/api/public/v1/wallet-link/status': {
       id: '/api/public/v1/wallet-link/status'
       path: '/status'
@@ -3886,10 +3906,12 @@ const ApiPublicV1LinksRouteWithChildren =
   ApiPublicV1LinksRoute._addFileChildren(ApiPublicV1LinksRouteChildren)
 
 interface ApiPublicV1WalletLinkRouteChildren {
+  ApiPublicV1WalletLinkSalesRoute: typeof ApiPublicV1WalletLinkSalesRoute
   ApiPublicV1WalletLinkStatusRoute: typeof ApiPublicV1WalletLinkStatusRoute
 }
 
 const ApiPublicV1WalletLinkRouteChildren: ApiPublicV1WalletLinkRouteChildren = {
+  ApiPublicV1WalletLinkSalesRoute: ApiPublicV1WalletLinkSalesRoute,
   ApiPublicV1WalletLinkStatusRoute: ApiPublicV1WalletLinkStatusRoute,
 }
 

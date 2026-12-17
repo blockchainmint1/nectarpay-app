@@ -610,6 +610,13 @@
       "when": 1797466175530,
       "tag": "0086_directory_removed_only_ever_listed",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797528313145,
+      "tag": "0087_wallet_link_sales_locator",
+      "breakpoints": true
     }
   ]
 }

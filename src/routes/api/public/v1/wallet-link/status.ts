@@ -31,6 +31,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { verifyTxcSignature } from "@/lib/wallet-signature.server";
+import { canonicalizeWalletLinkPayload } from "@/lib/wallet-link-protocol";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -57,20 +58,6 @@ const SubmitBody = z.object({
   signature: z.string().min(40).max(200),
   address: z.string().min(20).max(80),
 });
-
-// Must match canonicalize() in ../wallet-link.ts byte-for-byte.
-function canonicalize(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return "[" + value.map(canonicalize).join(",") + "]";
-  const keys = Object.keys(value as Record<string, unknown>).sort();
-  return (
-    "{" +
-    keys
-      .map((k) => JSON.stringify(k) + ":" + canonicalize((value as Record<string, unknown>)[k]))
-      .join(",") +
-    "}"
-  );
-}
 
 // DB chain enum → uppercase wire key (inverse of WIRE_TO_DB in wallet-link.ts).
 const DB_TO_WIRE: Record<string, string> = {
@@ -111,7 +98,7 @@ export const Route = createFileRoute("/api/public/v1/wallet-link/status")({
           // 2. Signature proves the caller holds this seed.
           const sigOk = verifyTxcSignature({
             address,
-            message: canonicalize(payload),
+            message: canonicalizeWalletLinkPayload(payload),
             signature,
           });
           if (!sigOk) return json({ error: "Invalid signature." }, 401);

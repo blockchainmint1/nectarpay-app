@@ -1,5 +1,9 @@
 # Roadmap
 
+## BeeKeeper sales locator (Dec 17)
+- [x] Add the signed, read-only /api/public/v1/wallet-link/sales answer: current-key address matching, partial/detected/late payments included, one row per chain family, no customer or sale identifiers. Private nonce and aggregate database helpers are live in migration 0087; tests and real linked-wallet reads pass, and app code awaits auditor review.
+- [ ] After audited publishing, test with BeeKeeper: Settings → Ecosystem link → Find my NectarPay sales → Check, first on a test wallet/store and then on a sale beyond the wallet's normal 20-address scan.
+
 ## Scan fixes on 51545951 (Dec 17)
 - [x] 13 findings fixed: free-allowance measure locks once used up; checkout widget no longer writes the address into markup; invitation error hides the invited address; deposit-address and card details out of logs; logos served only while in use; terminal app upload checked (Android file, 200 MB); screening and callback settings readable only with full store access; directory "removed" list names only stores that were once listed (live in the database, 0086); referral clicks count once per visitor per code per hour; contact form capped at 5 per visitor and 100 site-wide per hour. App code not published; awaits auditor.
 - [x] 9 warnings dismissed as already decided and capped (invoice emails, team invitations, sticker lookups, website lookup).

@@ -3618,6 +3618,25 @@ export type Database = {
           },
         ]
       }
+      wallet_link_sales_nonces: {
+        Row: {
+          created_at: string
+          expires_at: string
+          nonce_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          nonce_hash: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          nonce_hash?: string
+        }
+        Relationships: []
+      }
       wallet_login_challenges: {
         Row: {
           browser_binding_hash: string | null
@@ -3784,6 +3803,10 @@ export type Database = {
         Returns: boolean
       }
       claim_address_index: { Args: { _config_id: string }; Returns: number }
+      claim_wallet_link_sales_nonce: {
+        Args: { _expires_at: string; _nonce_hash: string }
+        Returns: boolean
+      }
       create_sticker_invoice: {
         Args: { _amount: number; _code: string; _excluded: string[] }
         Returns: string
@@ -3927,6 +3950,19 @@ export type Database = {
       }
       store_slugify: { Args: { _name: string }; Returns: string }
       txc_balance: { Args: { _user_id: string }; Returns: number }
+      wallet_link_sales_for_addresses: {
+        Args: {
+          _addresses: string[]
+          _chains: string[]
+          _evm?: boolean
+          _store_id: string
+        }
+        Returns: {
+          highest_paid_address: string
+          highest_paid_index: number
+          paid_count: number
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "merchant"
