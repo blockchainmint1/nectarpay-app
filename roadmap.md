@@ -269,3 +269,5 @@
 ## Probe-cleanup notification noise (Dec 14)
 - [x] Suppress routine callback-removal notifications only when both store and owner were already disabled; keep audit rows and other warnings. Eight targeted tests passed.
 - [ ] Publish after independent audit approval; already-sent emails cannot be recalled.
+
+- [x] Scan fixes b58a81cd published to app.nectar-pay.com at 01:08 UTC Dec 17 2026 (database change 0086 already live). Next: fresh scan on this version; shopper-identification design for auditor review.
