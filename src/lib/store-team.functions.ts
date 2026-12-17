@@ -504,7 +504,7 @@ export const acceptStoreInvite = createServerFn({ method: "POST" })
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     const userEmail = userRes?.user?.email?.toLowerCase() ?? null;
     if (userEmail && userEmail !== invite.email.toLowerCase()) {
-      throw new Error(`This invitation was sent to ${invite.email}. Sign in with that address.`);
+      throw new Error("This invitation was sent to a different email address. Sign in with the address it was sent to.");
     }
 
     const { error: memberErr } = await supabaseAdmin.from("store_members").upsert(

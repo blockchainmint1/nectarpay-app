@@ -172,7 +172,7 @@ function SettingsPage() {
                 try {
                   toast.info("Tap Tangem card to phone…");
                   const card = await Tangem.scan();
-                  console.info("[tangem-diag] scan OK:", card);
+                  console.info("[tangem-diag] scan OK");
                   toast.success(`Card OK · ${card.ethAddress.slice(0, 10)}…`);
                 } catch (e) {
                   console.error("[tangem-diag] scan failed:", e);

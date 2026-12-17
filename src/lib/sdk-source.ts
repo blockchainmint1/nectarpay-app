@@ -43,6 +43,7 @@ export const PAYHME_SDK_SOURCE = `/*! payhme.js v0.1 — non-custodial crypto ch
   }
 
   function createInvoice(opts) {
+    if (opts.invoiceId && !/^[A-Za-z0-9_-]{1,64}$/.test(String(opts.invoiceId))) return Promise.reject(new Error("payHME: invalid invoiceId"));
     if (opts.invoiceId) return Promise.resolve({ id: opts.invoiceId, url: ORIGIN + "/i/" + opts.invoiceId });
     if (!opts.apiKey) return Promise.reject(new Error("payHME: apiKey required"));
     return fetch(ORIGIN + "/api/public/v1/invoices", {
@@ -69,7 +70,9 @@ export const PAYHME_SDK_SOURCE = `/*! payhme.js v0.1 — non-custodial crypto ch
     injectCss();
     var modal = document.createElement("div");
     modal.className = "phm-modal";
-    modal.innerHTML = '<div class="phm-card"><button class="phm-x" aria-label="Close">&times;</button><iframe src="' + url + '" allow="clipboard-write"></iframe></div>';
+    modal.innerHTML = '<div class="phm-card"><button class="phm-x" aria-label="Close">&times;</button><iframe allow="clipboard-write"></iframe></div>';
+    // The address is set as an attribute, never written into markup.
+    modal.querySelector("iframe").setAttribute("src", String(url));
     document.body.appendChild(modal);
 
     function close(reason) {

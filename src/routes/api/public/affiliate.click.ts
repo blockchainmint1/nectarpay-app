@@ -21,6 +21,14 @@ export const Route = createFileRoute("/api/public/affiliate/click")({
           const { supabaseAdmin } = await import(
             "@/integrations/supabase/client.server"
           );
+          // One visitor counts once per code per hour; if the counter can't be
+          // read, the click is not counted rather than counted without limit.
+          const { clientIpFromHeaders } = await import("@/lib/fast-enroll");
+          const { bumpPublicRate } = await import("@/lib/public-rate.server");
+          const { AFFILIATE_CLICK_WINDOW_SEC, affiliateClickCounts } = await import("@/lib/public-file-rules");
+          const ip = clientIpFromHeaders((name) => request.headers.get(name)) ?? "unknown";
+          const hits = await bumpPublicRate("affiliate_click", `${code}:${ip}`, AFFILIATE_CLICK_WINDOW_SEC);
+          if (!affiliateClickCounts(hits)) return new Response("ok", { status: 200 });
           await supabaseAdmin.rpc("increment_affiliate_click", { _code: code });
           return new Response("ok", { status: 200 });
         } catch {

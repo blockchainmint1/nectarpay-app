@@ -11,6 +11,17 @@ export const Route = createFileRoute("/api/public/store-logo/$")({
         const path = params._splat ?? "";
         if (!PATH_RE.test(path)) return new Response("Not found", { status: 404 });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        // Serve a file only while its store still uses it as a logo.
+        const storeId = path.slice(0, 36);
+        const { data: store } = await supabaseAdmin
+          .from("stores")
+          .select("business_logo_url, receipt_logo_url")
+          .eq("id", storeId)
+          .maybeSingle();
+        const { isCurrentStoreLogo } = await import("@/lib/public-file-rules");
+        if (!store || !isCurrentStoreLogo(path, [store.business_logo_url, store.receipt_logo_url])) {
+          return new Response("Not found", { status: 404 });
+        }
         const { data, error } = await supabaseAdmin.storage.from("store-logos").download(path);
         if (error || !data) return new Response("Not found", { status: 404 });
         // Raster images only — never serve SVG/HTML from our own origin.

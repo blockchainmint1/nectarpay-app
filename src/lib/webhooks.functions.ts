@@ -29,6 +29,8 @@ export const getWebhookConfig = createServerFn({ method: "GET" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) throw new Error("Store not found or not yours.");
+    // The callback address is visible only to people who can change it.
+    await assertStoreSecretAccess(context.supabase, data.storeId);
 
     // The presence flag has to come through service role, since the column is
     // revoked from the authenticated role.

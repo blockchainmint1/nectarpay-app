@@ -157,6 +157,24 @@ export const submitLead = createServerFn({ method: "POST" })
   .inputValidator((d) => submitSchema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Public form that emails staff: cap each visitor and the whole site per hour.
+    // A counter outage lets the request through, so a real enquiry is never lost.
+    let allowed = true;
+    try {
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      const { clientIpFromHeaders } = await import("@/lib/fast-enroll");
+      const { bumpPublicRate } = await import("@/lib/public-rate.server");
+      const { LEAD_LIMITS, leadAllowed } = await import("@/lib/public-file-rules");
+      const ip = clientIpFromHeaders((name) => getRequestHeader(name) ?? null) ?? "unknown";
+      const [mine, everyone] = await Promise.all([
+        bumpPublicRate("lead_form_ip", ip, LEAD_LIMITS.perVisitorWindowSec),
+        bumpPublicRate("lead_form_all", "all", LEAD_LIMITS.siteWindowSec),
+      ]);
+      allowed = leadAllowed(mine, everyone);
+    } catch (err) {
+      console.error("[leads] throttle failed", err instanceof Error ? err.message : "unknown");
+    }
+    if (!allowed) throw new Error("We've received several requests from you already. Please try again in an hour, or email us directly.");
     const { error } = await supabaseAdmin.from("leads").insert({
       name: data.name,
       email: data.email,

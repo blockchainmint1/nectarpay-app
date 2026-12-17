@@ -73,6 +73,9 @@ export const uploadPosRelease = createServerFn({ method: "POST" })
     const apkPath = `pos-releases/${objectPath}`;
 
     const buf = Buffer.from(await data.file.arrayBuffer());
+    const { posReleaseFileProblem } = await import("@/lib/public-file-rules");
+    const problem = posReleaseFileProblem(buf.length, buf.subarray(0, 8));
+    if (problem) throw new Error(problem);
     const sha256 = createHash("sha256").update(buf).digest("hex");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

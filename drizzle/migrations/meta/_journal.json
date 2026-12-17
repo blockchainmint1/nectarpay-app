@@ -603,6 +603,13 @@
       "when": 1797441391630,
       "tag": "0085_reverify_closed_accounts_invites_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797466175530,
+      "tag": "0086_directory_removed_only_ever_listed",
+      "breakpoints": true
     }
   ]
 }

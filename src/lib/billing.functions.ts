@@ -214,12 +214,20 @@ export const setFreeTierMetric = createServerFn({ method: "POST" })
     // start date is written only the first time (see freeTierStartPatch).
     const { data: sub, error: readErr } = await supabaseAdmin
       .from("subscriptions")
-      .select("free_tier_started_at")
+      .select("free_tier_started_at, free_tier_metric")
       .eq("user_id", context.userId)
       .eq("plan_id", "free")
       .maybeSingle();
     if (readErr) throw readErr;
     if (!sub) return { ok: true };
+    if (sub.free_tier_metric && sub.free_tier_metric !== data.metric) {
+      // An unreadable status counts as "used up": the switch is refused, never waved through.
+      const { data: open, error: openErr } = await supabaseAdmin.rpc("is_subscription_active", { _user_id: context.userId });
+      const { freeTierMetricChangeAllowed, FREE_TIER_METRIC_LOCKED_MESSAGE } = await import("@/lib/free-tier");
+      if (!freeTierMetricChangeAllowed(sub.free_tier_metric, data.metric, !openErr && open === true)) {
+        throw new Error(FREE_TIER_METRIC_LOCKED_MESSAGE);
+      }
+    }
     const { error } = await supabaseAdmin
       .from("subscriptions")
       .update({ free_tier_metric: data.metric, ...freeTierStartPatch(sub.free_tier_started_at) })

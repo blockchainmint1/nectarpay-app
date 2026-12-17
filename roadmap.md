@@ -1,5 +1,11 @@
 # Roadmap
 
+## Scan fixes on 51545951 (Dec 17)
+- [x] 13 findings fixed: free-allowance measure locks once used up; checkout widget no longer writes the address into markup; invitation error hides the invited address; deposit-address and card details out of logs; logos served only while in use; terminal app upload checked (Android file, 200 MB); screening and callback settings readable only with full store access; directory "removed" list names only stores that were once listed (live in the database, 0086); referral clicks count once per visitor per code per hour; contact form capped at 5 per visitor and 100 site-wide per hour. App code not published; awaits auditor.
+- [x] 9 warnings dismissed as already decided and capped (invoice emails, team invitations, sticker lookups, website lookup).
+- [ ] Bobby: approve or decline dismissing three serious rows that are by design (Fast Start with a coin x2, manager invoice emails).
+- [ ] Left open on purpose, 22 rows: draft Terms/Privacy/sales manual pages (confidentiality decision); shopper identification on checkout and card payments; two-step enforced in the database for merchant sales; return address after payment; public kit orders and payment links; admin Lightning channels; blocked-domain check; terminal receipts.
+
 ## Account closure confirmation (Dec 16)
 - [x] Closing or reopening another account needs the admin's tap plus a new authenticator code (5-minute window), checked on the server. Not published; awaits auditor approval.
 - [ ] Bobby: after publishing, close and reopen one throwaway account to confirm the code step on the live site.

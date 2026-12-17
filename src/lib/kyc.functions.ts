@@ -252,6 +252,9 @@ export const getStoreKycSettings = createServerFn({ method: "GET" })
       .maybeSingle();
     if (ownErr) throw new Error(ownErr.message);
     if (!own) throw new Error("Store not found");
+    // Screening rules are visible only to people who can change them.
+    const { assertStoreSecretAccess } = await import("@/lib/store-secret-access.functions");
+    await assertStoreSecretAccess(context.supabase, data.storeId);
 
     // Read sensitive columns via admin, but never return the raw secrets
     // to the client. Only return "is it set" booleans.
