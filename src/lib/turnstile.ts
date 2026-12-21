@@ -1,4 +1,4 @@
-/** Client-side readiness only. Cloud Auth must enforce CAPTCHA to prevent direct API bypass. */
+/** Client-side readiness only. The server re-checks the token (src/lib/turnstile.server.ts) before any code is emailed. */
 export function requireTurnstileToken(token: string): string {
   const value = token.trim();
   if (!value || value.length > 2048) throw new Error("Complete the robot check before requesting your email code.");

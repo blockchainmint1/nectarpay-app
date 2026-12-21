@@ -7,6 +7,9 @@ import { ArrowRight, Mail, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { TurnstileCheck } from "@/components/turnstile-check";
 import { requireTurnstileToken } from "@/lib/turnstile";
+import { emailSignInCode } from "@/lib/sign-in-code.functions";
+import { signInCodeMessage } from "@/lib/sign-in-code";
+import { useServerFn } from "@tanstack/react-start";
 import { signupEmailBlocked } from "@/lib/signup-guard";
 import { BLOCKED_SIGNUP_MESSAGE, friendlySignupError } from "@/lib/signup-email";
 import { lovable } from "@/integrations/lovable";
@@ -585,6 +588,7 @@ function EmailSignIn({
   onBack: () => void;
 }) {
   const [email, setEmail] = useState("");
+  const sendCodeFn = useServerFn(emailSignInCode);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -606,15 +610,10 @@ function EmailSignIn({
         return;
       }
       const target = redirect ?? "/dashboard";
-      const { error } = await supabase.auth.signInWithOtp({
-        email: trimmed,
-        options: {
-          emailRedirectTo: `${window.location.origin}${target}`,
-          shouldCreateUser: true,
-          captchaToken: checkedToken,
-        },
+      const result = await sendCodeFn({
+        data: { email: trimmed, origin: window.location.origin, path: target, captcha: checkedToken },
       });
-      if (error) throw error;
+      if (!result.ok) throw new Error(signInCodeMessage(result.error));
       setSent(true);
     } catch (e) {
       toast.error(e instanceof Error ? friendlySignupError(e.message) : "Could not send your code");

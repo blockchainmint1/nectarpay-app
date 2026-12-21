@@ -1,4 +1,4 @@
-// App emails use SES; Cloud sign-in emails retain their managed auth handler.
+// App emails and emailed sign-in codes use SES; other Cloud auth emails keep their managed handler.
 import { sendSesEmail } from "./ses.server";
 
 export interface EnqueueEmailArgs {

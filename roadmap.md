@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Dec 21 probe ("ARTEX", wallet sign-in) 
+- [x] App code, NOT published, awaits auditor (Dec 21): emailed sign-in codes are minted server-side and sent through SES (robot check verified on the server, 3 codes per recipient and 10 per address per 10 minutes); Close-account box no longer shows a fake pre-filled CLOSE. One real code delivered to the owner's inbox as a test.
 - [x] Contained: the 3 open wallet accounts from the probing address closed, "ARTEX test store 27317" offline, 21 terminals and 1 API key off, callback address cleared on both ARTEX stores. Nothing deleted.
 - [x] Live in the database (0088): merchant-made pairing codes expire within 10 minutes, cannot be edited, signed-out visitors have no access.
 - [x] App code, NOT published, awaits auditor: a pairing code makes exactly one terminal; wrong emailed-code guesses cannot share a slot; Telegram link code used once; Lightning wallet saves refused; wallet sign-in capped per internet address (30 starts / 10 min, 1 new account / day — Bobby chose 1 on Dec 21).

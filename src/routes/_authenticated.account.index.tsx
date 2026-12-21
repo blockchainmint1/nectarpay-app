@@ -269,7 +269,7 @@ function AccountPage() {
                 id="account-confirm"
                 value={accountConfirm}
                 onChange={(e) => setAccountConfirm(e.target.value)}
-                placeholder="CLOSE"
+                autoComplete="off"
               />
             </div>
             <div>
