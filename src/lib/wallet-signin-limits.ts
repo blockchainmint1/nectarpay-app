@@ -3,7 +3,7 @@
 export const WALLET_CHALLENGE_WINDOW_SECONDS = 600;
 export const WALLET_CHALLENGE_MAX_PER_WINDOW = 30;
 export const WALLET_SIGNUP_WINDOW_SECONDS = 86_400;
-export const WALLET_SIGNUP_MAX_PER_WINDOW = 3;
+export const WALLET_SIGNUP_MAX_PER_WINDOW = 1;
 
 /** Trusted visitor address set by the hosting edge; never a client-supplied forwarding list. */
 export function walletVisitorAddress(get: (name: string) => string | null): string {

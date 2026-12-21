@@ -9,9 +9,9 @@ import {
 const read = (path: string) => readFileSync(path, "utf8");
 
 describe("wallet sign-in limits", () => {
-  it("allows three new wallet accounts per visitor address per day, not a fourth", () => {
-    expect(newWalletAccountAllowed(3)).toBe(true);
-    expect(newWalletAccountAllowed(4)).toBe(false);
+  it("allows one new wallet account per visitor address per day, not a second", () => {
+    expect(newWalletAccountAllowed(1)).toBe(true);
+    expect(newWalletAccountAllowed(2)).toBe(false);
   });
 
   it("allows thirty sign-in starts per ten minutes, not a thirty-first", () => {

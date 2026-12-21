@@ -3,8 +3,7 @@
 ## Dec 21 probe ("ARTEX", wallet sign-in) 
 - [x] Contained: the 3 open wallet accounts from the probing address closed, "ARTEX test store 27317" offline, 21 terminals and 1 API key off, callback address cleared on both ARTEX stores. Nothing deleted.
 - [x] Live in the database (0088): merchant-made pairing codes expire within 10 minutes, cannot be edited, signed-out visitors have no access.
-- [x] App code, NOT published, awaits auditor: a pairing code makes exactly one terminal; wrong emailed-code guesses cannot share a slot; Telegram link code used once; Lightning wallet saves refused; wallet sign-in capped per internet address (30 starts / 10 min, 3 new accounts / day).
-- [ ] Bobby: confirm the new-wallet-account cap (3 per day in use).
+- [x] App code, NOT published, awaits auditor: a pairing code makes exactly one terminal; wrong emailed-code guesses cannot share a slot; Telegram link code used once; Lightning wallet saves refused; wallet sign-in capped per internet address (30 starts / 10 min, 1 new account / day — Bobby chose 1 on Dec 21).
 - [ ] After publishing: pair one real terminal to confirm pairing still works.
 - [ ] Not built, for discussion: robot check on wallet sign-in; a cap on terminals per store; fewer alert emails when one store triggers many at once.
 
