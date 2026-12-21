@@ -617,6 +617,13 @@
       "when": 1797528313145,
       "tag": "0087_wallet_link_sales_locator",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797884022835,
+      "tag": "0088_pairing_code_guards",
+      "breakpoints": true
     }
   ]
 }

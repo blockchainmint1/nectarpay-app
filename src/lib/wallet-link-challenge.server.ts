@@ -30,9 +30,19 @@ export async function consumeWalletLinkChallenge(userId: string, storeId: string
   }
   const a = Buffer.from(challenge.code_hash);
   const b = Buffer.from(sha256(code ?? ""));
-  if (!code || a.length !== b.length || !timingSafeEqual(a, b)) {
+  const matches = Boolean(code) && a.length === b.length && timingSafeEqual(a, b);
+  if (!matches) {
+    // Count the wrong guess only if nobody else counted one meanwhile; guesses
+    // sent at the same moment cannot share a slot, so five stays five.
     const attempts = challenge.attempts + 1;
-    await supabaseAdmin.from("sensitive_action_codes").update({ attempts }).eq("id", challenge.id);
+    const { data: counted } = await supabaseAdmin
+      .from("sensitive_action_codes")
+      .update({ attempts })
+      .eq("id", challenge.id)
+      .eq("attempts", challenge.attempts)
+      .is("consumed_at", null)
+      .select("id");
+    if (!counted?.length) throw new Error("Please try that code again.");
     if (attempts >= MAX_ATTEMPTS) {
       // Someone guessed wrong 5 times on a wallet-key change: tell the admins.
       await supabaseAdmin.from("security_events").insert({

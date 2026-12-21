@@ -24,6 +24,21 @@ export const Route = createFileRoute("/api/public/auth/wallet-challenge")({
           "@/integrations/supabase/client.server"
         );
 
+        // Cap sign-in starts per visitor address; refuse when the count cannot be checked.
+        {
+          const { bumpPublicRate } = await import("@/lib/public-rate.server");
+          const limits = await import("@/lib/wallet-signin-limits");
+          let count: number;
+          try {
+            count = await bumpPublicRate("wallet-challenge", limits.walletVisitorAddress((n) => request.headers.get(n)), limits.WALLET_CHALLENGE_WINDOW_SECONDS);
+          } catch {
+            return Response.json({ error: "Wallet sign-in is busy. Please try again in a moment." }, { status: 503, headers: CORS });
+          }
+          if (!limits.walletChallengeAllowed(count)) {
+            return Response.json({ error: "Too many sign-in attempts. Please wait a few minutes and try again." }, { status: 429, headers: CORS });
+          }
+        }
+
         const nonce = randomBytes(24).toString("hex");
         const browserToken = randomBytes(32).toString("hex");
         const issuedAt = new Date().toISOString();

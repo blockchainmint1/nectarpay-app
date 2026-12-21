@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { LIGHTNING_ENABLED } from "@/lib/lightning-switch";
 import { currentKey, keyChangeNeedsEmailCode, normalizeChainKey } from "@/lib/chain-key-input";
 
 const CHAINS = ["txc", "btc", "eth", "ltc", "bch", "doge", "dash", "tron", "sol", "lightning", "zcu"] as const;
@@ -28,6 +29,7 @@ export const saveChainKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => SaveInput.parse(d))
   .handler(async ({ data, context }): Promise<SaveChainKeyResult> => {
+    if (data.chain === "lightning" && !LIGHTNING_ENABLED) throw new Error("Lightning payments are not available.");
     const { authorizeKeyChange } = await import("@/lib/chain-keys.server");
     const { store, actingAsAdmin } = await authorizeKeyChange(context.supabase, context.userId, data.storeId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

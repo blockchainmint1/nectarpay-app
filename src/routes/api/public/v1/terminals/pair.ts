@@ -53,10 +53,23 @@ export const Route = createFileRoute("/api/public/v1/terminals/pair")({
 
           const { data: store } = await supabaseAdmin
             .from("stores")
-            .select("id, name")
+            .select("id, name, deactivated_at")
             .eq("id", codeRow.store_id)
             .maybeSingle();
-          if (!store) return json({ error: "Store not found." }, 404);
+          if (!store || store.deactivated_at) return json({ error: "Store not found." }, 404);
+
+          // Claim the code before creating anything. Exactly one request wins,
+          // so one code can never produce more than one terminal.
+          const claimedAt = new Date().toISOString();
+          const { data: claimed, error: claimErr } = await supabaseAdmin
+            .from("terminal_pairing_codes")
+            .update({ consumed_at: claimedAt })
+            .eq("id", codeRow.id)
+            .is("consumed_at", null)
+            .gt("expires_at", claimedAt)
+            .select("id");
+          if (claimErr) return json({ error: "Could not pair. Please try again." }, 500);
+          if (!claimed?.length) return json({ error: "Pairing code already used." }, 410);
 
           const { generateHmacSecretHex } = await import("@/lib/terminals.server");
           const secret = generateHmacSecretHex(32);
@@ -76,12 +89,12 @@ export const Route = createFileRoute("/api/public/v1/terminals/pair")({
             })
             .select("id")
             .single();
-          if (tErr || !terminal) return json({ error: tErr?.message ?? "Insert failed." }, 500);
+          // The code stays used even if this fails; the merchant issues a new one.
+          if (tErr || !terminal) return json({ error: "Could not pair. Ask for a new pairing code." }, 500);
 
-          // Mark code consumed.
           await supabaseAdmin
             .from("terminal_pairing_codes")
-            .update({ consumed_at: new Date().toISOString(), consumed_terminal_id: terminal.id })
+            .update({ consumed_terminal_id: terminal.id })
             .eq("id", codeRow.id);
 
           // Best-effort GeoIP on first pair so the merchant pin shows up immediately.

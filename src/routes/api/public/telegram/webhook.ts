@@ -52,12 +52,15 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
             return Response.json({ ok: true });
           }
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          // Claim the code in one step so it can link exactly one chat.
+          const bindNow = new Date().toISOString();
           const { data: bind } = await supabaseAdmin
             .from("telegram_bind_codes")
-            .select("*")
+            .update({ consumed_at: bindNow })
             .eq("code", code)
             .is("consumed_at", null)
-            .gt("expires_at", new Date().toISOString())
+            .gt("expires_at", bindNow)
+            .select("*")
             .maybeSingle();
           if (!bind) {
             await sendReply(chatId, "❌ That code is invalid or expired. Generate a new one in the dashboard.");
@@ -70,7 +73,6 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
               .update({ telegram_enabled: true, telegram_chat_id: String(chatId) })
               .eq("store_id", bind.store_id)
               .eq("user_id", bind.user_id);
-            await supabaseAdmin.from("telegram_bind_codes").update({ consumed_at: new Date().toISOString() }).eq("code", code);
             await sendReply(chatId, "✅ <b>Linked!</b> You'll get a message here every time a sticker sale is paid.");
             return Response.json({ ok: true });
           }
@@ -85,10 +87,6 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
               },
               { onConflict: "user_id" },
             );
-          await supabaseAdmin
-            .from("telegram_bind_codes")
-            .update({ consumed_at: new Date().toISOString() })
-            .eq("code", code);
           await sendReply(
             chatId,
             "✅ <b>Linked!</b> You'll get instant alerts here for invoices, deposits, and billing events.",

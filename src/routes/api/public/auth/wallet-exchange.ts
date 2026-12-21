@@ -89,6 +89,19 @@ export const Route = createFileRoute("/api/public/auth/wallet-exchange")({
         if (existingWallet?.user_id) {
           userId = existingWallet.user_id;
         } else {
+          // A wallet NectarPay has never seen becomes a new account: cap those per
+          // visitor address per day, and refuse when the count cannot be checked.
+          const { bumpPublicRate } = await import("@/lib/public-rate.server");
+          const limits = await import("@/lib/wallet-signin-limits");
+          let count: number;
+          try {
+            count = await bumpPublicRate("wallet-signup", limits.walletVisitorAddress((n) => request.headers.get(n)), limits.WALLET_SIGNUP_WINDOW_SECONDS);
+          } catch {
+            return Response.json({ error: "Wallet sign-in is busy. Please try again in a moment." }, { status: 503, headers: CORS });
+          }
+          if (!limits.newWalletAccountAllowed(count)) {
+            return Response.json({ error: "Too many new wallet accounts from this network today. Please try again tomorrow or sign in with email." }, { status: 429, headers: CORS });
+          }
           const created = await supabaseAdmin.auth.admin.createUser({
             email: synthEmail,
             email_confirm: true,
