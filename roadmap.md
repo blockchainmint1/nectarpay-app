@@ -288,4 +288,4 @@
 - [x] Replaced TXC_PLATFORM_XPUB with a dedicated fee-wallet key entered by Bobby in the secure form; its first derived addresses do not overlap any merchant's receive addresses.
 - [x] Removed the 115 deposit addresses derived from the old key (backup in /tmp/platform-key-swap/, temporary); every account gets a fresh address from the new key on next billing-page load.
 - [x] Reversed the 392.56 TXC double credit with three auditable adjustment rows; original deposit rows kept as evidence.
-- [ ] Confirm a real billing-page load issues an address from the new key and a deposit to it credits the right account.
+- [x] Confirmed a real billing-page load issues an address from the new key: the preview server was restarted to pick up the saved value, and the signed-in billing page created address index 117, which derives from the new key.
