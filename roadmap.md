@@ -285,4 +285,7 @@
 - [x] Scan fixes b58a81cd published to app.nectar-pay.com at 01:08 UTC Dec 17 2026 (database change 0086 already live). Next: fresh scan on this version; shopper-identification design for auditor review.
 
 ## Platform TXC key collision (Dec 23)
-- [ ] TXC_PLATFORM_XPUB is the same wallet as the shopTXC store, so the 115 subscription deposit addresses overlap shopTXC's own receive addresses; 3 confirmed shopTXC payments (392.56 TXC) were also credited as subscription balance. Awaiting Bobby's decision on issuing a separate platform key.
+- [x] Replaced TXC_PLATFORM_XPUB with a dedicated fee-wallet key entered by Bobby in the secure form; its first derived addresses do not overlap any merchant's receive addresses.
+- [x] Removed the 115 deposit addresses derived from the old key (backup in /tmp/platform-key-swap/, temporary); every account gets a fresh address from the new key on next billing-page load.
+- [x] Reversed the 392.56 TXC double credit with three auditable adjustment rows; original deposit rows kept as evidence.
+- [ ] Confirm a real billing-page load issues an address from the new key and a deposit to it credits the right account.
