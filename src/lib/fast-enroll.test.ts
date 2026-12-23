@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   coinIdMatchesAddress,
   ENROLL_IP_MAX,
@@ -136,4 +137,12 @@ import { storeStickerPath as _ssp } from "./fast-enroll";
 describe("store slug stickers", () => {
   it("uses the store web code", () => { expect(_ssp("limon-urban-kitchen")).toBe("/s/limon-urban-kitchen"); });
   it("rejects uppercase or junk", () => { expect(() => _ssp("Limon!")).toThrow(); });
+});
+
+describe("starter store website and description", () => {
+  it("carries the merchant's approved website and description into the starter store", () => {
+    const sql = readFileSync(new URL("../../drizzle/migrations/0035_fast_start_business_description.sql", import.meta.url), "utf8");
+    expect(sql).toContain("f.website,f.business_description,'USD'");
+    expect(sql).toContain("website,business_description,fiat_currency");
+  });
 });

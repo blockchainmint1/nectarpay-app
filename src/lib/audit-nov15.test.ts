@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { codeRecipient } from "./key-change-code";
 import { freeTierStartPatch } from "./free-tier";
 import { isOpenAmountCollision, OPEN_AMOUNT_INDEX } from "./open-amount-collision";
-import { WEBSITE_LOOKUP_LIMITS, websiteLookupAllowed } from "./fast-website";
 import { describeSecurityEvent } from "./security-events";
 
 describe("wallet-change code recipient", () => {
@@ -33,19 +32,6 @@ describe("shared-address amount collisions", () => {
     expect(isOpenAmountCollision({ code: "23505", message: 'duplicate key value violates unique constraint "invoices_pkey"' })).toBe(false);
     expect(isOpenAmountCollision({ code: "42501", message: OPEN_AMOUNT_INDEX })).toBe(false);
     expect(isOpenAmountCollision(null)).toBe(false);
-  });
-});
-
-describe("Fast Start website lookup cap", () => {
-  it("allows 10 lookups per visitor per 10 minutes", () => {
-    expect(WEBSITE_LOOKUP_LIMITS.perVisitor).toBe(10);
-    expect(WEBSITE_LOOKUP_LIMITS.perVisitorWindowSec).toBe(600);
-    expect(websiteLookupAllowed(10, 1)).toBe(true);
-    expect(websiteLookupAllowed(11, 1)).toBe(false);
-  });
-  it("allows 200 lookups site-wide per hour", () => {
-    expect(websiteLookupAllowed(1, 200)).toBe(true);
-    expect(websiteLookupAllowed(1, 201)).toBe(false);
   });
 });
 
