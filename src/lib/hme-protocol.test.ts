@@ -15,6 +15,11 @@ test("accepts a NectarPay ticket signed over its encoded body", async () => {
 test("rejects tickets for a different site", async () => {
   await expect(verifyHmeTicket(sign({ ...ticket, site: "other" }), fakeKey, now)).rejects.toThrow();
 });
+test("accepts only the configured site code", async () => {
+  const configuredTicket = { ...ticket, site: "configured-site" };
+  await expect(verifyHmeTicket(sign(configuredTicket), fakeKey, now, "configured-site")).resolves.toMatchObject({ site: "configured-site" });
+  await expect(verifyHmeTicket(sign(ticket), fakeKey, now, "configured-site")).rejects.toThrow();
+});
 test("rejects tickets from a different issuer", async () => {
   await expect(verifyHmeTicket(sign({ ...ticket, iss: "other" }), fakeKey, now)).rejects.toThrow();
 });
@@ -35,4 +40,7 @@ test("signup reports carry nectarpay and the referral", () => {
 });
 test("known members report permanent identity instead of email", () => {
   expect(hmeEventBody("new@example.com", null, ticket.minerId)).toEqual({ service: "nectarpay", event: "signup", member_id: ticket.minerId });
+});
+test("signup reports use the configured site code", () => {
+  expect(hmeEventBody("new@example.com", null, ticket.minerId, "configured-site")).toEqual({ service: "configured-site", event: "signup", member_id: ticket.minerId });
 });

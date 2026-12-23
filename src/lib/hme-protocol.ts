@@ -1,16 +1,16 @@
 import { z } from "zod";
 
 export const HME_SITE = "nectarpay";
-export const hmeTicketSchema = z.object({
+const hmeTicketSchema = (site: string) => z.object({
   iss: z.literal("honest.money"),
-  site: z.literal(HME_SITE),
+  site: z.literal(site),
   minerId: z.string().uuid(),
   email: z.string().email().max(254),
   exp: z.number().int(),
   nonce: z.string().min(1).max(200),
 });
 
-export async function verifyHmeTicket(token: string, secret: string, now = Date.now()) {
+export async function verifyHmeTicket(token: string, secret: string, now = Date.now(), site = HME_SITE) {
   if (token.length > 4000) throw new Error("Invalid sign-in ticket");
   const parts = token.split(".");
   const [body, sig] = parts;
@@ -21,12 +21,12 @@ export async function verifyHmeTicket(token: string, secret: string, now = Date.
   let ticket;
   try {
     const decoded = atob(body.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(body.length / 4) * 4, "="));
-    ticket = hmeTicketSchema.parse(JSON.parse(new TextDecoder().decode(Uint8Array.from(decoded, c => c.charCodeAt(0)))));
+    ticket = hmeTicketSchema(site).parse(JSON.parse(new TextDecoder().decode(Uint8Array.from(decoded, c => c.charCodeAt(0)))));
   } catch { throw new Error("Invalid sign-in ticket"); }
   if (ticket.exp * 1000 <= now || ticket.exp * 1000 > now + 120000) throw new Error("Sign-in ticket expired or invalid");
   return ticket;
 }
 
-export function hmeEventBody(email: string, ref: string | null, memberId?: string) {
-  return { service: HME_SITE, event: "signup", ...(memberId ? { member_id: memberId } : { email }), ...(ref ? { ref } : {}) };
+export function hmeEventBody(email: string, ref: string | null, memberId?: string, site = HME_SITE) {
+  return { service: site, event: "signup", ...(memberId ? { member_id: memberId } : { email }), ...(ref ? { ref } : {}) };
 }
