@@ -2,6 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { freeTierStartPatch } from "@/lib/free-tier";
+import {
+  buildPlatformKeyClashFilter,
+  platformKeyClashes,
+} from "@/lib/platform-key-guard";
 
 
 export type BillingOverview = {
@@ -69,6 +73,20 @@ async function ensureDepositAddress(userId: string) {
   // Derive a unique TXC address per user from the platform xpub at m/0/<seq>.
   const xpub = process.env.TXC_PLATFORM_XPUB;
   if (!xpub) throw new Error("TXC_PLATFORM_XPUB is not configured");
+
+  // Refuse a key any merchant already pays into: its deposit addresses would be store
+  // receive addresses, so one payment would credit both a sale and a subscription.
+  const { data: clash } = await supabaseAdmin
+    .from("chain_configs")
+    .select("id")
+    .or(buildPlatformKeyClashFilter(xpub))
+    .limit(1);
+  if (platformKeyClashes(clash)) {
+    throw new Error(
+      "TXC_PLATFORM_XPUB matches a merchant wallet key. Subscription deposit addresses would collide with store payments — set a dedicated platform wallet key.",
+    );
+  }
+
   const { deriveBtcLikeAddress } = await import("./chains/derive.server");
   const { TXC_NETWORK } = await import("./chains/networks");
 

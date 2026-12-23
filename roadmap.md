@@ -289,3 +289,4 @@
 - [x] Removed the 115 deposit addresses derived from the old key (backup in /tmp/platform-key-swap/, temporary); every account gets a fresh address from the new key on next billing-page load.
 - [x] Reversed the 392.56 TXC double credit with three auditable adjustment rows; original deposit rows kept as evidence.
 - [x] Confirmed a real billing-page load issues an address from the new key: the preview server was restarted to pick up the saved value, and the signed-in billing page created address index 117, which derives from the new key.
+- [x] Added a guard so the fee key can never be a wallet a merchant already pays into (src/lib/platform-key-guard.ts); billing page re-tested after it and created index 118 from the new key. 493 tests pass.
