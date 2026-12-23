@@ -17,7 +17,11 @@ describe("public start limits", () => {
     const cases: Array<[string, string, string]> = [
       ["src/lib/public-terminal.functions.ts", '"terminalVisitor"', '.from("invoices")'],
       ["src/lib/kit-checkout.functions.ts", '"kitVisitor"', '.from("invoices")'],
-      ["src/lib/merchant-alerts.functions.ts", '"merchantAlertVisitor"', '.from("merchant_alerts")'],
+      [
+        "src/lib/merchant-alerts.functions.ts",
+        '"merchantAlertVisitor"',
+        '.from("merchant_alerts")',
+      ],
       ["src/lib/tangem-pay.functions.ts", '"tangemVisitor"', "buildUsdcTransferTx({"],
       ["src/lib/kyc.functions.ts", '"kycInvoice"', "public.chainalysis.com"],
     ];

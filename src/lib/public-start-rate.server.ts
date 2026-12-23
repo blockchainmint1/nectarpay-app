@@ -1,9 +1,15 @@
 import { bumpPublicRate } from "./public-rate.server";
 import { clientIpFromHeaders } from "./fast-enroll";
-import { PUBLIC_START_LIMITS, publicStartAllowed, type PublicStartLimit } from "./public-start-limits";
+import {
+  PUBLIC_START_LIMITS,
+  publicStartAllowed,
+  type PublicStartLimit,
+} from "./public-start-limits";
 
 export class PublicStartLimited extends Error {
-  constructor(message = "Too many requests from this device. Please wait a few minutes and try again.") {
+  constructor(
+    message = "Too many requests from this device. Please wait a few minutes and try again.",
+  ) {
     super(message);
   }
 }
@@ -14,14 +20,27 @@ export class PublicStartLimited extends Error {
  * read (a payment must not fail because a counter is down); actions that spend
  * credits leave it false and refuse instead.
  */
-export async function limitPublicStart(limit: PublicStartLimit, subject: string, opts: { failOpen?: boolean } = {}): Promise<void> {
+export async function limitPublicStart(
+  limit: PublicStartLimit,
+  subject: string,
+  opts: { failOpen?: boolean } = {},
+): Promise<void> {
   let count: number;
   try {
-    count = await bumpPublicRate(`public_start_${limit}`, subject, PUBLIC_START_LIMITS[limit].windowSeconds);
+    count = await bumpPublicRate(
+      `public_start_${limit}`,
+      subject,
+      PUBLIC_START_LIMITS[limit].windowSeconds,
+    );
   } catch (err) {
-    console.error(`[public-start] ${limit} counter failed`, err instanceof Error ? err.message : "unknown");
+    console.error(
+      `[public-start] ${limit} counter failed`,
+      err instanceof Error ? err.message : "unknown",
+    );
     if (opts.failOpen) return;
-    throw new PublicStartLimited("This action is temporarily unavailable. Please try again in a moment.");
+    throw new PublicStartLimited(
+      "This action is temporarily unavailable. Please try again in a moment.",
+    );
   }
   if (!publicStartAllowed(limit, count)) throw new PublicStartLimited();
 }
