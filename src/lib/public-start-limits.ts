@@ -18,6 +18,8 @@ export const PUBLIC_START_LIMITS = {
   tangemInvoice: { max: 10, windowSeconds: 10 * 60 },
   /** Basic shopper screening: one invoice (each run calls outside services). */
   kycInvoice: { max: 5, windowSeconds: 10 * 60 },
+  /** Wallet-link status and sales lookups: one visitor, counted before the signature is checked. */
+  walletLinkVisitor: { max: 60, windowSeconds: 10 * 60 },
 } as const;
 
 export type PublicStartLimit = keyof typeof PUBLIC_START_LIMITS;

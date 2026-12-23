@@ -95,6 +95,18 @@ export const Route = createFileRoute("/api/public/v1/wallet-link/status")({
             return json({ error: "Stale or future-dated payload. Re-sign and retry." }, 410);
           }
 
+          // Count the visitor before the signature check, so signature work and
+          // the lookups behind it cannot be driven without limit from one address.
+          {
+            const { limitPublicStart, publicVisitorSubject, PublicStartLimited } = await import("@/lib/public-start-rate.server");
+            try {
+              await limitPublicStart("walletLinkVisitor", publicVisitorSubject((name) => request.headers.get(name)));
+            } catch (err) {
+              if (err instanceof PublicStartLimited) return json({ error: err.message }, 429);
+              throw err;
+            }
+          }
+
           // 2. Signature proves the caller holds this seed.
           const sigOk = verifyTxcSignature({
             address,

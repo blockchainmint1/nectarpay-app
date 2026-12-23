@@ -24,6 +24,16 @@ describe("public start limits", () => {
       ],
       ["src/lib/tangem-pay.functions.ts", '"tangemVisitor"', "buildUsdcTransferTx({"],
       ["src/lib/kyc.functions.ts", '"kycInvoice"', "public.chainalysis.com"],
+      [
+        "src/routes/api/public/v1/wallet-link/sales.ts",
+        '"walletLinkVisitor"',
+        "verifyTxcSignature({",
+      ],
+      [
+        "src/routes/api/public/v1/wallet-link/status.ts",
+        '"walletLinkVisitor"',
+        "verifyTxcSignature({",
+      ],
     ];
     for (const [file, marker, work] of cases) {
       const src = read(file);
