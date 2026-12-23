@@ -9,8 +9,6 @@ export type SignInCodeResult = { ok: true } | { ok: false; error: SignInCodeErro
 /** Sign-in links may only return to NectarPay's own addresses, never one the caller names freely. */
 const SIGN_IN_ORIGINS = [
   "https://app.nectar-pay.com",
-  "https://nectarpay-app.lovable.app",
-  "https://id-preview--faa7c23e-4f75-4eed-8c8c-23234e4242f7.lovable.app",
 ];
 
 /** Returns the link target, or null when the origin or path is not ours. */

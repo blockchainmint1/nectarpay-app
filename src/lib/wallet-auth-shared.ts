@@ -45,9 +45,6 @@ export function publicOriginFromRequest(request: Request): string {
   // Only explicitly owned deployments may receive a wallet callback.
   const allowed = new Set([
     WALLET_AUTH_PUBLIC_ORIGIN,
-    "https://nectarpay-app.lovable.app",
-    "https://id-preview--faa7c23e-4f75-4eed-8c8c-23234e4242f7.lovable.app",
-    "https://project--faa7c23e-4f75-4eed-8c8c-23234e4242f7.lovable.app",
   ]);
   for (const candidate of [request.url, request.headers.get("origin")]) {
     if (!candidate) continue;

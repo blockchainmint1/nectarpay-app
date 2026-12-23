@@ -38,10 +38,8 @@ function authToken(): string {
 }
 
 function callbackUrl(): string {
-  // Stable production URL of this project (immutable across renames).
-  const base =
-    process.env.PUBLIC_BASE_URL ||
-    "https://project--faa7c23e-4f75-4eed-8c8c-23234e4242f7.lovable.app";
+  // Where Alchemy sends payment notices: this app's own public address.
+  const base = process.env.PUBLIC_BASE_URL || "https://app.nectar-pay.com";
   return `${base.replace(/\/$/, "")}/api/public/hooks/alchemy-activity`;
 }
 

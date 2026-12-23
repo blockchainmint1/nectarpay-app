@@ -10,9 +10,9 @@ describe("wallet login domain and browser binding", () => {
     expect(authDomainFromRequest(request)).toBe("app.nectar-pay.com");
     expect(publicOriginFromRequest(request)).toBe("https://app.nectar-pay.com");
   });
-  test("owned preview retains its callback but signs for NectarPay", () => {
+  test("a former preview address no longer receives the callback", () => {
     const request = new Request("https://id-preview--faa7c23e-4f75-4eed-8c8c-23234e4242f7.lovable.app/auth");
-    expect(publicOriginFromRequest(request)).toBe("https://id-preview--faa7c23e-4f75-4eed-8c8c-23234e4242f7.lovable.app");
+    expect(publicOriginFromRequest(request)).toBe("https://app.nectar-pay.com");
     expect(authDomainFromRequest(request)).toBe("app.nectar-pay.com");
   });
   const id = "11111111-1111-4111-8111-111111111111";

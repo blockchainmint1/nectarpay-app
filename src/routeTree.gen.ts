@@ -110,7 +110,6 @@ import { Route as AuthenticatedStoresIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedStoresStoreIdRouteImport } from './routes/_authenticated.stores.$storeId'
 import { Route as AuthenticatedStoresNewRouteImport } from './routes/_authenticated.stores.new'
 import { Route as ApiPublicDemoResetRouteImport } from './routes/api/public/demo-reset'
-import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as AuthenticatedAdminCrmIndexRouteImport } from './routes/_authenticated.admin.crm.index'
 import { Route as AuthenticatedAdminCrmLeadsRouteImport } from './routes/_authenticated.admin.crm.leads'
 import { Route as AuthenticatedAdminCrmMarketsRouteImport } from './routes/_authenticated.admin.crm.markets'
@@ -158,9 +157,6 @@ import { Route as ApiPublicV1MeRouteImport } from './routes/api/public/v1/me'
 import { Route as ApiPublicV1RatesRouteImport } from './routes/api.public.v1.rates'
 import { Route as ApiPublicV1StoreRouteImport } from './routes/api.public.v1.store'
 import { Route as ApiPublicV1WalletLinkRouteImport } from './routes/api/public/v1/wallet-link'
-import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
-import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
-import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as AuthenticatedAdminKnowledgePitchConsumersRouteImport } from './routes/_authenticated.admin.knowledge.pitch.consumers'
 import { Route as AuthenticatedAdminKnowledgePitchMerchantsRouteImport } from './routes/_authenticated.admin.knowledge.pitch.merchants'
 import { Route as AuthenticatedAdminKnowledgePitchNewMarketsRouteImport } from './routes/_authenticated.admin.knowledge.pitch.new-markets'
@@ -723,11 +719,6 @@ const ApiPublicDemoResetRoute = ApiPublicDemoResetRouteImport.update({
   path: '/public/demo-reset',
   getParentRoute: () => ApiRoute,
 } as any)
-const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
-  id: '/lovable/email/events',
-  path: '/lovable/email/events',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedAdminCrmIndexRoute =
   AuthenticatedAdminCrmIndexRouteImport.update({
     id: '/',
@@ -993,22 +984,6 @@ const ApiPublicV1WalletLinkRoute = ApiPublicV1WalletLinkRouteImport.update({
   path: '/public/v1/wallet-link',
   getParentRoute: () => ApiRoute,
 } as any)
-const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
-  id: '/lovable/email/auth/preview',
-  path: '/lovable/email/auth/preview',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
-  id: '/lovable/email/auth/webhook',
-  path: '/lovable/email/auth/webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LovableEmailTransactionalPreviewRoute =
-  LovableEmailTransactionalPreviewRouteImport.update({
-    id: '/lovable/email/transactional/preview',
-    path: '/lovable/email/transactional/preview',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const AuthenticatedAdminKnowledgePitchConsumersRoute =
   AuthenticatedAdminKnowledgePitchConsumersRouteImport.update({
     id: '/pitch/consumers',
@@ -1292,7 +1267,6 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId': typeof AuthenticatedStoresStoreIdRouteWithChildren
   '/stores/new': typeof AuthenticatedStoresNewRoute
   '/api/public/demo-reset': typeof ApiPublicDemoResetRoute
-  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/account/': typeof AuthenticatedAccountIndexRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/reports/': typeof AuthenticatedReportsIndexRoute
@@ -1341,9 +1315,6 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/rates': typeof ApiPublicV1RatesRoute
   '/api/public/v1/store': typeof ApiPublicV1StoreRoute
   '/api/public/v1/wallet-link': typeof ApiPublicV1WalletLinkRouteWithChildren
-  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/crm/': typeof AuthenticatedAdminCrmIndexRoute
   '/admin/knowledge/': typeof AuthenticatedAdminKnowledgeIndexRoute
   '/stores/$storeId/': typeof AuthenticatedStoresStoreIdIndexRoute
@@ -1470,7 +1441,6 @@ export interface FileRoutesByTo {
   '/sales/$invoiceId': typeof AuthenticatedSalesInvoiceIdRoute
   '/stores/new': typeof AuthenticatedStoresNewRoute
   '/api/public/demo-reset': typeof ApiPublicDemoResetRoute
-  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/account': typeof AuthenticatedAccountIndexRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/reports': typeof AuthenticatedReportsIndexRoute
@@ -1519,9 +1489,6 @@ export interface FileRoutesByTo {
   '/api/public/v1/rates': typeof ApiPublicV1RatesRoute
   '/api/public/v1/store': typeof ApiPublicV1StoreRoute
   '/api/public/v1/wallet-link': typeof ApiPublicV1WalletLinkRouteWithChildren
-  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/crm': typeof AuthenticatedAdminCrmIndexRoute
   '/admin/knowledge': typeof AuthenticatedAdminKnowledgeIndexRoute
   '/stores/$storeId': typeof AuthenticatedStoresStoreIdIndexRoute
@@ -1657,7 +1624,6 @@ export interface FileRoutesById {
   '/_authenticated/stores/$storeId': typeof AuthenticatedStoresStoreIdRouteWithChildren
   '/_authenticated/stores/new': typeof AuthenticatedStoresNewRoute
   '/api/public/demo-reset': typeof ApiPublicDemoResetRoute
-  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/reports/': typeof AuthenticatedReportsIndexRoute
@@ -1706,9 +1672,6 @@ export interface FileRoutesById {
   '/api/public/v1/rates': typeof ApiPublicV1RatesRoute
   '/api/public/v1/store': typeof ApiPublicV1StoreRoute
   '/api/public/v1/wallet-link': typeof ApiPublicV1WalletLinkRouteWithChildren
-  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/admin/crm/': typeof AuthenticatedAdminCrmIndexRoute
   '/_authenticated/admin/knowledge/': typeof AuthenticatedAdminKnowledgeIndexRoute
   '/_authenticated/stores/$storeId/': typeof AuthenticatedStoresStoreIdIndexRoute
@@ -1844,7 +1807,6 @@ export interface FileRouteTypes {
     | '/stores/$storeId'
     | '/stores/new'
     | '/api/public/demo-reset'
-    | '/lovable/email/events'
     | '/account/'
     | '/admin/'
     | '/reports/'
@@ -1893,9 +1855,6 @@ export interface FileRouteTypes {
     | '/api/public/v1/rates'
     | '/api/public/v1/store'
     | '/api/public/v1/wallet-link'
-    | '/lovable/email/auth/preview'
-    | '/lovable/email/auth/webhook'
-    | '/lovable/email/transactional/preview'
     | '/admin/crm/'
     | '/admin/knowledge/'
     | '/stores/$storeId/'
@@ -2022,7 +1981,6 @@ export interface FileRouteTypes {
     | '/sales/$invoiceId'
     | '/stores/new'
     | '/api/public/demo-reset'
-    | '/lovable/email/events'
     | '/account'
     | '/admin'
     | '/reports'
@@ -2071,9 +2029,6 @@ export interface FileRouteTypes {
     | '/api/public/v1/rates'
     | '/api/public/v1/store'
     | '/api/public/v1/wallet-link'
-    | '/lovable/email/auth/preview'
-    | '/lovable/email/auth/webhook'
-    | '/lovable/email/transactional/preview'
     | '/admin/crm'
     | '/admin/knowledge'
     | '/stores/$storeId'
@@ -2208,7 +2163,6 @@ export interface FileRouteTypes {
     | '/_authenticated/stores/$storeId'
     | '/_authenticated/stores/new'
     | '/api/public/demo-reset'
-    | '/lovable/email/events'
     | '/_authenticated/account/'
     | '/_authenticated/admin/'
     | '/_authenticated/reports/'
@@ -2257,9 +2211,6 @@ export interface FileRouteTypes {
     | '/api/public/v1/rates'
     | '/api/public/v1/store'
     | '/api/public/v1/wallet-link'
-    | '/lovable/email/auth/preview'
-    | '/lovable/email/auth/webhook'
-    | '/lovable/email/transactional/preview'
     | '/_authenticated/admin/crm/'
     | '/_authenticated/admin/knowledge/'
     | '/_authenticated/stores/$storeId/'
@@ -2346,10 +2297,6 @@ export interface RootRouteChildren {
   SdkPayhmeDotjsRoute: typeof SdkPayhmeDotjsRoute
   TSlugRoute: typeof TSlugRoute
   IntegrationsIndexRoute: typeof IntegrationsIndexRoute
-  LovableEmailEventsRoute: typeof LovableEmailEventsRoute
-  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
-  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
-  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3061,13 +3008,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDemoResetRouteImport
       parentRoute: typeof ApiRoute
     }
-    '/lovable/email/events': {
-      id: '/lovable/email/events'
-      path: '/lovable/email/events'
-      fullPath: '/lovable/email/events'
-      preLoaderRoute: typeof LovableEmailEventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/admin/crm/': {
       id: '/_authenticated/admin/crm/'
       path: '/'
@@ -3396,27 +3336,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/v1/wallet-link'
       preLoaderRoute: typeof ApiPublicV1WalletLinkRouteImport
       parentRoute: typeof ApiRoute
-    }
-    '/lovable/email/auth/preview': {
-      id: '/lovable/email/auth/preview'
-      path: '/lovable/email/auth/preview'
-      fullPath: '/lovable/email/auth/preview'
-      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/auth/webhook': {
-      id: '/lovable/email/auth/webhook'
-      path: '/lovable/email/auth/webhook'
-      fullPath: '/lovable/email/auth/webhook'
-      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/transactional/preview': {
-      id: '/lovable/email/transactional/preview'
-      path: '/lovable/email/transactional/preview'
-      fullPath: '/lovable/email/transactional/preview'
-      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/knowledge/pitch/consumers': {
       id: '/_authenticated/admin/knowledge/pitch/consumers'
@@ -4158,10 +4077,6 @@ const rootRouteChildren: RootRouteChildren = {
   SdkPayhmeDotjsRoute: SdkPayhmeDotjsRoute,
   TSlugRoute: TSlugRoute,
   IntegrationsIndexRoute: IntegrationsIndexRoute,
-  LovableEmailEventsRoute: LovableEmailEventsRoute,
-  LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
-  LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
-  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

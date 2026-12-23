@@ -2,20 +2,18 @@
 // so the public directory sends coordinates partners can show.
 import { geocodeQuery, pickGeocodeResult } from "./store-geocode";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_maps";
+const GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json";
 const RETRY_FAILED_DAYS = 7;
 const REFRESH_DAYS = 30; // Google allows keeping geocoded coordinates up to 30 days
 
 async function geocode(query: string): Promise<{ lat: number; lng: number } | null> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
   const mapsKey = process.env["GOOGLE_MAPS_API_KEY"];
-  if (!lovableKey || !mapsKey) throw new Error("Google Maps connection is not configured");
-  const res = await fetch(`${GATEWAY_URL}/maps/api/geocode/json?address=${encodeURIComponent(query)}`, {
-    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": mapsKey },
+  if (!mapsKey) throw new Error("Google Maps connection is not configured");
+  const res = await fetch(`${GEOCODE_URL}?address=${encodeURIComponent(query)}&key=${encodeURIComponent(mapsKey)}`, {
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) {
-    console.error(`[store-geocode] gateway ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    console.error(`[store-geocode] geocoder ${res.status}: ${(await res.text()).slice(0, 300)}`);
     throw new Error(`Geocoder returned ${res.status}`);
   }
   return pickGeocodeResult(await res.json());

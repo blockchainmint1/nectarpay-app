@@ -2,10 +2,10 @@ import { allCountries } from "country-region-data";
 import { fastWebsiteUrl, websiteDetailsSchema, type WebsiteDetails } from "./fast-website";
 
 const fields = ["businessName", "category", "email", "phone", "street", "city", "region", "postalCode", "description"];
-export async function readFastWebsite(url: string, key: string, gatewayKey: string) {
+export async function readFastWebsite(url: string, key: string) {
   async function scrape(target: string) {
-    const response = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
-      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${gatewayKey}`, "X-Connection-Api-Key": key },
+    const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(55000),
       body: JSON.stringify({ url: target, onlyMainContent: false, formats: ["links", { type: "json", schema: {
         type: "object", properties: Object.fromEntries(fields.map((name) => [name, { type: ["string", "null"] }])),

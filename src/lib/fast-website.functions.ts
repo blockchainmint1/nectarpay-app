@@ -11,8 +11,7 @@ export const lookupFastWebsite = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const url = fastWebsiteUrl(data.website);
     const key = process.env["FIRECRAWL_API_KEY"];
-    const gatewayKey = process.env["LOVABLE_API_KEY"];
-    if (!key || !gatewayKey) return { ok: false as const, message: "Website lookup isn't available right now. You can still enter the details." };
+    if (!key) return { ok: false as const, message: "Website lookup isn't available right now. You can still enter the details." };
 
     // Public page, paid scraping: cap each visitor and the whole site.
     const ip = clientIpFromHeaders((name) => getRequestHeader(name) ?? null) ?? "unknown";
@@ -29,5 +28,5 @@ export const lookupFastWebsite = createServerFn({ method: "POST" })
     }
 
     const { readFastWebsite } = await import("./fast-website.server");
-    return readFastWebsite(url, key, gatewayKey);
+    return readFastWebsite(url, key);
   });

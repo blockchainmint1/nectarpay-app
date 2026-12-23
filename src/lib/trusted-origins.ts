@@ -5,8 +5,6 @@ export const CANONICAL_APP_ORIGIN = "https://app.nectar-pay.com";
 
 export const TRUSTED_APP_ORIGINS: readonly string[] = [
   CANONICAL_APP_ORIGIN,
-  "https://nectarpay-app.lovable.app",
-  "https://id-preview--faa7c23e-4f75-4eed-8c8c-23234e4242f7.lovable.app",
 ];
 
 /**
