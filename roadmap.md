@@ -283,3 +283,17 @@
 - [ ] Publish after independent audit approval; already-sent emails cannot be recalled.
 
 - [x] Scan fixes b58a81cd published to app.nectar-pay.com at 01:08 UTC Dec 17 2026 (database change 0086 already live). Next: fresh scan on this version; shopper-identification design for auditor review.
+
+## Platform TXC key collision (Dec 23)
+- [x] Replaced TXC_PLATFORM_XPUB with a dedicated fee-wallet key entered by Bobby in the secure form; its first derived addresses do not overlap any merchant's receive addresses.
+- [x] Removed the 115 deposit addresses derived from the old key (backup in /tmp/platform-key-swap/, temporary); every account gets a fresh address from the new key on next billing-page load.
+- [x] Reversed the 392.56 TXC double credit with three auditable adjustment rows; original deposit rows kept as evidence.
+- [x] Confirmed a real billing-page load issues an address from the new key: the preview server was restarted to pick up the saved value, and the signed-in billing page created address index 117, which derives from the new key.
+- [x] Added a guard so the fee key can never be a wallet a merchant already pays into (src/lib/platform-key-guard.ts); billing page re-tested after it and created index 118 from the new key. 493 tests pass.
+
+## Firecrawl website auto-lookup removed (Dec 23)
+- [x] Deleted the Fast Start "Look up" button and its server code (src/lib/fast-website.ts, fast-website.functions.ts, fast-website.server.ts and their test): the only place FIRECRAWL_API_KEY was read. The Business website field stays and still saves to the store.
+- [x] No Firecrawl connection is linked to this project and FIRECRAWL_API_KEY is not in the project secrets, so the feature was already returning "not available" before this change.
+- [x] 489 tests pass in 80 files; the /fast page was loaded in a browser to confirm the button is gone and the website field still accepts and keeps a typed value.
+- [ ] Not published; awaits auditor review.
+
