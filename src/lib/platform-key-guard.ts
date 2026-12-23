@@ -25,3 +25,31 @@ export function buildPlatformKeyClashFilter(xpub: string): string {
 export function platformKeyClashes(rows: unknown[] | null | undefined): boolean {
   return Array.isArray(rows) && rows.length > 0;
 }
+
+/** Shown when a store tries to save the platform fee wallet as its own wallet. */
+export const PLATFORM_KEY_STORE_SAVE_ERROR =
+  "This wallet key is NectarPay's own fee wallet and can't be used as a store wallet. Use a different wallet.";
+
+/**
+ * True when a store wallet key is the platform fee key. The mirror of the deposit-address
+ * guard: existing deposit addresses would become that store's receive addresses.
+ * Exact comparison after trimming; an unset platform key never matches.
+ */
+export function isPlatformFeeKey(
+  candidate: string | null | undefined,
+  platformKey: string | null | undefined,
+): boolean {
+  const key = candidate?.trim();
+  const platform = platformKey?.trim();
+  return Boolean(key && platform && key === platform);
+}
+
+/** Throws when any of the given store wallet keys is the platform fee key. */
+export function assertNotPlatformFeeKey(
+  candidates: Array<string | null | undefined>,
+  platformKey: string | null | undefined,
+): void {
+  if (candidates.some((c) => isPlatformFeeKey(c, platformKey))) {
+    throw new Error(PLATFORM_KEY_STORE_SAVE_ERROR);
+  }
+}

@@ -42,6 +42,8 @@ export const linkVaultPairing = createServerFn({ method: "POST" })
     const { store } = await authorizeKeyChange(context.supabase, context.userId, data.storeId);
     const parsed = parseVaultPairing(data.pairing);
     await previewAddresses(parsed.keys); // refuse keys we can't derive from
+    const { assertNotPlatformFeeKey } = await import("@/lib/platform-key-guard");
+    assertNotPlatformFeeKey(Object.values(parsed.keys), process.env.TXC_PLATFORM_XPUB);
 
     const { consumeWalletLinkChallenge } = await import("@/lib/wallet-link-challenge.server");
     await consumeWalletLinkChallenge(context.userId, store.id, data.verificationCode);

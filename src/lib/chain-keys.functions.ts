@@ -55,6 +55,11 @@ export const saveChainKey = createServerFn({ method: "POST" })
       next = { xpub: n.xpub, xpub_or_address: n.xpub_or_address };
     }
 
+    if (next) {
+      const { assertNotPlatformFeeKey } = await import("@/lib/platform-key-guard");
+      assertNotPlatformFeeKey([next.xpub, next.xpub_or_address], process.env.TXC_PLATFORM_XPUB);
+    }
+
     const keyChanged = next !== null && currentKey(next) !== currentKey(existing)
       && !(existing && currentKey(next) === currentKey({ xpub: existing.pending_xpub, xpub_or_address: existing.pending_xpub_or_address }));
     if (!existing && !next) throw new Error("Enter an xpub or address first.");
