@@ -52,6 +52,7 @@ import { createHash } from "crypto";
 import { z } from "zod";
 import { isXpubLike, isSolanaAddressLike, isTronAddressLike } from "@/lib/chains/derive.server";
 import { verifyTxcSignature } from "@/lib/wallet-signature.server";
+import { PLATFORM_KEY_STORE_SAVE_ERROR, isPlatformFeeKey } from "@/lib/platform-key-guard";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -487,6 +488,12 @@ export const Route = createFileRoute("/api/public/v1/wallet-link")({
                       ? "Invalid key format: send a base58 Solana pubkey (32-44 chars)."
                       : "Invalid key format.",
               });
+              continue;
+            }
+
+            // The platform fee wallet can never be a store wallet (deposit addresses would collide).
+            if (isPlatformFeeKey(v, process.env.TXC_PLATFORM_XPUB)) {
+              rejected.push({ chain: wireKey, reason: PLATFORM_KEY_STORE_SAVE_ERROR });
               continue;
             }
 

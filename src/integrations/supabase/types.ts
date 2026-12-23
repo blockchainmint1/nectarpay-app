@@ -2392,6 +2392,37 @@ export type Database = {
         }
         Relationships: []
       }
+      retired_txc_deposit_addresses: {
+        Row: {
+          address: string
+          address_index: number | null
+          issued_at: string
+          memo: string | null
+          reason: string
+          retired_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          address_index?: number | null
+          issued_at: string
+          memo?: string | null
+          reason: string
+          retired_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string
+          address_index?: number | null
+          issued_at?: string
+          memo?: string | null
+          reason?: string
+          retired_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       security_events: {
         Row: {
           actor_id: string | null

@@ -297,3 +297,6 @@
 - [x] 489 tests pass in 80 files; the /fast page was loaded in a browser to confirm the button is gone and the website field still accepts and keeps a typed value.
 - [ ] Not published; awaits auditor review.
 
+
+- [x] Auditor follow-ups (Dec 23, NOT published, awaits auditor): the fee-key check now refuses an address when the check itself cannot run; saving a store wallet equal to the fee wallet is refused on all three save paths (settings, Vault link, wallet link); the 115 retired deposit addresses are kept in the server-only table retired_txc_deposit_addresses (0089, live). Reconciliation by transaction ID: 3 of 7 deposits matched a shopTXC sale (all reversed), 4 matched none.
+- [ ] After publish: confirm the live site receives each visitor's address (no "unknown" bucket in the wallet sign-in counters). Publish only after the auditor reviews these follow-ups and the Firecrawl removal.

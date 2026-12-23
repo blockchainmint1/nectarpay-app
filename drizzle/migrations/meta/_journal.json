@@ -624,6 +624,13 @@
       "when": 1797884022835,
       "tag": "0088_pairing_code_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798050260018,
+      "tag": "0089_retired_txc_deposit_addresses",
+      "breakpoints": true
     }
   ]
 }

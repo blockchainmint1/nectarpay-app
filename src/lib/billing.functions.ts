@@ -76,11 +76,15 @@ async function ensureDepositAddress(userId: string) {
 
   // Refuse a key any merchant already pays into: its deposit addresses would be store
   // receive addresses, so one payment would credit both a sale and a subscription.
-  const { data: clash } = await supabaseAdmin
+  const { data: clash, error: clashErr } = await supabaseAdmin
     .from("chain_configs")
     .select("id")
     .or(buildPlatformKeyClashFilter(xpub))
     .limit(1);
+  // Fail closed: an unanswered check must never let an address through.
+  if (clashErr || !Array.isArray(clash)) {
+    throw new Error("Could not verify the platform wallet key. Try again in a moment.");
+  }
   if (platformKeyClashes(clash)) {
     throw new Error(
       "TXC_PLATFORM_XPUB matches a merchant wallet key. Subscription deposit addresses would collide with store payments — set a dedicated platform wallet key.",
