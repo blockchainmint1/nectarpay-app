@@ -94,6 +94,11 @@ export const runBasicKyc = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!store) throw new Error("Merchant screening settings unavailable.");
     if (effectiveScreeningLevel(inv, store) !== "basic") throw new Error("Basic screening cannot satisfy this invoice’s verification policy.");
+    // Each run calls outside screening services and writes an audit row.
+    {
+      const { limitPublicStart } = await import("@/lib/public-start-rate.server");
+      await limitPublicStart("kycInvoice", inv.id);
+    }
     const checks: string[] = store.kyc_basic_checks ?? ["sanctions", "risk", "geo"];
 
     // 1. Sanctions screen (Chainalysis free public API)

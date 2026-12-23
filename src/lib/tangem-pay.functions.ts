@@ -37,6 +37,14 @@ export const startTangemPayment = createServerFn({ method: "POST" })
       USDC_MAINNET,
     } = await import("@/lib/tangem-pay.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Each start reads balances and builds a transaction through the RPC, so
+    // cap one device and one invoice before any of that work.
+    {
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      const { limitPublicStart, publicVisitorSubject } = await import("@/lib/public-start-rate.server");
+      await limitPublicStart("tangemVisitor", publicVisitorSubject((name) => getRequestHeader(name) ?? null));
+      await limitPublicStart("tangemInvoice", data.invoiceId);
+    }
 
     const cardAddress = ethAddressFromPublicKey(data.cardPublicKey);
 
@@ -214,10 +222,13 @@ export const submitTangemPayment = createServerFn({ method: "POST" })
 
     // Flag invoice as awaiting confirmation. Existing watcher promotes to
     // 'confirmed' once the tx has a receipt.
+    // Only an open sale moves to "detected"; a sale already settled or
+    // expired is left for the watcher and merchant to reconcile.
     await supabaseAdmin
       .from("invoices")
       .update({ status: "detected" })
-      .eq("id", intent.invoice_id);
+      .eq("id", intent.invoice_id)
+      .eq("status", "pending");
 
     return {
       ok: true as const,

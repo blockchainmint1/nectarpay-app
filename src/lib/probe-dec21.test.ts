@@ -19,10 +19,12 @@ describe("wallet sign-in limits", () => {
     expect(walletChallengeAllowed(31)).toBe(false);
   });
 
-  it("trusts only the hosting edge's visitor address", () => {
+  it("prefers the edge's visitor address, then the proxy's first forwarded hop, never a shared bucket", () => {
     const headers: Record<string, string> = { "x-forwarded-for": "203.0.113.9", "cf-connecting-ip": " 192.0.2.44 " };
     expect(walletVisitorAddress((n) => headers[n] ?? null)).toBe("192.0.2.44");
-    expect(walletVisitorAddress((n) => (n === "x-forwarded-for" ? "203.0.113.9" : null))).toBe("unknown");
+    expect(walletVisitorAddress((n) => (n === "x-forwarded-for" ? "203.0.113.9, 10.0.0.1" : null))).toBe("203.0.113.9");
+    expect(walletVisitorAddress((n) => (n === "x-real-ip" ? "198.51.100.7" : null))).toBe("198.51.100.7");
+    expect(walletVisitorAddress(() => null)).toBe("unknown");
   });
 
   it("checks the new-account cap before creating the account", () => {

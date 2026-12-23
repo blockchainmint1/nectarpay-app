@@ -66,6 +66,13 @@ export const createPublicTerminalInvoice = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => ChargeInput.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Anyone with the link can start a sale, so cap one visitor and one link.
+    // A counter outage lets a shopper through; the sale itself is still bounded.
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const { limitPublicStart, publicVisitorSubject } = await import("@/lib/public-start-rate.server");
+    const visitor = publicVisitorSubject((name) => getRequestHeader(name) ?? null);
+    await limitPublicStart("terminalVisitor", visitor, { failOpen: true });
+    await limitPublicStart("terminalLink", data.slug.toLowerCase(), { failOpen: true });
 
     const { data: t, error } = await supabaseAdmin
       .from("public_terminals")

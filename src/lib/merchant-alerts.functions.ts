@@ -18,6 +18,12 @@ export const subscribeMerchantAlert = createServerFn({ method: "POST" })
   .inputValidator((d) => schema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Public form writing a row per call: cap each visitor.
+    {
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      const { limitPublicStart, publicVisitorSubject } = await import("@/lib/public-start-rate.server");
+      await limitPublicStart("merchantAlertVisitor", publicVisitorSubject((name) => getRequestHeader(name) ?? null));
+    }
     const { error } = await supabaseAdmin.from("merchant_alerts").insert({
       email: data.email || null,
       telegram: data.telegram || null,

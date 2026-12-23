@@ -13,7 +13,7 @@ const SCAN_LOOKAHEAD = 60;
 const SCAN_MAX = 400;
 
 /** Cold Storage Coins registry — public "verify a coin" endpoint (no auth). */
-const CSC_REGISTRY_URL = "https://coldstoragecoins-admin.lovable.app/api/public/v5/coin-details";
+const CSC_REGISTRY_URL = "https://admin.coldstoragecoins.com/api/public/v5/coin-details";
 
 interface CscCoin {
   assetId: string;

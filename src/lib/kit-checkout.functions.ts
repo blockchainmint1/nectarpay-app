@@ -29,6 +29,12 @@ export const createKitCheckout = createServerFn({ method: "POST" })
   .inputValidator((raw) => CreateInput.parse(raw))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Public order form: a few orders per visitor per hour is plenty.
+    {
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      const { limitPublicStart, publicVisitorSubject } = await import("@/lib/public-start-rate.server");
+      await limitPublicStart("kitVisitor", publicVisitorSubject((name) => getRequestHeader(name) ?? null), { failOpen: true });
+    }
 
     const subtotal = data.include_first_year
       ? KIT_PRICE_USD + FIRST_YEAR_PRICE_USD
