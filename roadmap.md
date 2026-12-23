@@ -283,3 +283,6 @@
 - [ ] Publish after independent audit approval; already-sent emails cannot be recalled.
 
 - [x] Scan fixes b58a81cd published to app.nectar-pay.com at 01:08 UTC Dec 17 2026 (database change 0086 already live). Next: fresh scan on this version; shopper-identification design for auditor review.
+
+## Platform TXC key collision (Dec 23)
+- [ ] TXC_PLATFORM_XPUB is the same wallet as the shopTXC store, so the 115 subscription deposit addresses overlap shopTXC's own receive addresses; 3 confirmed shopTXC payments (392.56 TXC) were also credited as subscription balance. Awaiting Bobby's decision on issuing a separate platform key.
