@@ -10,6 +10,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: createC
 vi.mock("./customer-consent.server", () => ({ recordCustomerConsent: mock.consent }));
 vi.mock("./email/customer-receipt.server", () => ({ sendCustomerReceipt: mock.receipt }));
 vi.mock("./invoice-derive.server", () => ({ deriveInvoiceAddress: mock.derive }));
+// Visitor caps have their own test (public-start-limits.test.ts); here they must not count as writes.
+vi.mock("./public-start-rate.server", () => ({ limitPublicStart: async () => undefined, publicVisitorSubject: () => "visitor" }));
 import { createPublicTerminalInvoice } from "./public-terminal.functions";
 import { saveCheckoutContact } from "./customers.functions";
 import { runBasicKyc, startAdvancedKyc } from "./kyc.functions";
