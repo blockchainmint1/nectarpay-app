@@ -15,9 +15,12 @@ export const Route = createFileRoute("/api/public/auth/hme-sso")({
 
         const body = (await request.json().catch(() => null)) as { token?: unknown } | null;
         const token = typeof body?.token === "string" ? body.token : "";
-        const { verifyHmeTicket } = await import("@/lib/hme-protocol");
+        const [{ verifyHmeTicket }, { hmeSiteCode }] = await Promise.all([
+          import("@/lib/hme-protocol"),
+          import("@/lib/hme-site.server"),
+        ]);
         let t;
-        try { t = await verifyHmeTicket(token, secret); }
+        try { t = await verifyHmeTicket(token, secret, Date.now(), hmeSiteCode()); }
         catch { return fail("Invalid or expired Honest Money sign-in ticket"); }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
