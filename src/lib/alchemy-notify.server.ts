@@ -21,6 +21,9 @@
 // SERVER-ONLY: requires ALCHEMY_AUTH_TOKEN (the dashboard Notify token,
 // distinct from ALCHEMY_API_KEY used for RPC).
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
 const NOTIFY_BASE = "https://dashboard.alchemy.com/api";
 
 const CHAIN_TO_NETWORK: Record<string, string> = {
@@ -83,9 +86,7 @@ async function findExistingWebhook(
   return (
     list.find(
       (w) =>
-        w.network === network &&
-        w.webhook_type === "ADDRESS_ACTIVITY" &&
-        w.webhook_url === url,
+        w.network === network && w.webhook_type === "ADDRESS_ACTIVITY" && w.webhook_url === url,
     ) ?? null
   );
 }
@@ -149,11 +150,7 @@ async function getOrCreateWebhook(chain: string): Promise<WebhookRow> {
   // Backfill: register every EVM address we've already derived so we have
   // coverage from second 0 — otherwise old addresses are blind.
   try {
-    const { data: addrs } = await supabaseAdmin
-      .from("derived_addresses")
-      .select("address, chain_configs!inner(chain)")
-      .eq("chain_configs.chain", "eth");
-    const unique = Array.from(new Set((addrs ?? []).map((a) => a.address)));
+    const unique = await allDerivedEvmAddresses(supabaseAdmin);
     if (unique.length) {
       await patchAddresses(row.webhook_id, unique, []);
     }
@@ -162,6 +159,30 @@ async function getOrCreateWebhook(chain: string): Promise<WebhookRow> {
   }
 
   return row;
+}
+
+/**
+ * Every derived EVM address, lower-cased and de-duplicated. The database API
+ * returns at most 1000 rows per request, so this reads in pages; a single
+ * select silently stopped at the first thousand and left newer addresses
+ * unregistered with Alchemy.
+ */
+export async function allDerivedEvmAddresses(db: SupabaseClient<Database>): Promise<string[]> {
+  const PAGE = 1000;
+  const seen = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from("derived_addresses")
+      .select("address, chain_configs!inner(chain)")
+      .eq("chain_configs.chain", "eth")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`derived_addresses: ${error.message}`);
+    const rows = (data ?? []) as Array<{ address: string }>;
+    for (const r of rows) seen.add(r.address.toLowerCase());
+    if (rows.length < PAGE) break;
+  }
+  return Array.from(seen);
 }
 
 /** Low-level PATCH — Alchemy caps payload size, so we chunk. */
@@ -188,18 +209,13 @@ async function patchAddresses(
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new Error(
-        `Alchemy update-webhook-addresses failed (${res.status}): ${body}`,
-      );
+      throw new Error(`Alchemy update-webhook-addresses failed (${res.status}): ${body}`);
     }
   }
 }
 
 /** Register one address with the per-chain Alchemy Address-Activity webhook. */
-export async function registerAddressForChain(
-  chain: string,
-  address: string,
-): Promise<void> {
+export async function registerAddressForChain(chain: string, address: string): Promise<void> {
   if (!CHAIN_TO_NETWORK[chain]) return; // non-EVM chain → no-op
   const hook = await getOrCreateWebhook(chain);
   await patchAddresses(hook.webhook_id, [address], []);
@@ -215,16 +231,17 @@ export async function registerEvmAddressEverywhere(address: string): Promise<voi
   await Promise.all(
     SUPPORTED_EVM_CHAINS.map((c) =>
       registerAddressForChain(c, address).catch((e) => {
-        console.error(`[alchemy-notify] register ${c} …${address.slice(-4)} failed:`, e instanceof Error ? e.message : "unknown");
+        console.error(
+          `[alchemy-notify] register ${c} …${address.slice(-4)} failed:`,
+          e instanceof Error ? e.message : "unknown",
+        );
       }),
     ),
   );
 }
 
 /** Look up the signing key Alchemy used to sign a payload, by webhook id. */
-export async function getSigningKeyForWebhook(
-  webhookId: string,
-): Promise<string | null> {
+export async function getSigningKeyForWebhook(webhookId: string): Promise<string | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("alchemy_webhooks")
@@ -254,11 +271,7 @@ export async function reconcileChain(chain: string): Promise<{
     const hook = await getOrCreateWebhook(chain);
 
     // Local derived EVM addresses (one xpub → addresses reused across all EVM nets).
-    const { data: addrs } = await supabaseAdmin
-      .from("derived_addresses")
-      .select("address, chain_configs!inner(chain)")
-      .eq("chain_configs.chain", "eth");
-    const local = Array.from(new Set((addrs ?? []).map((a) => a.address.toLowerCase())));
+    const local = await allDerivedEvmAddresses(supabaseAdmin);
 
     // Remote subscribed addresses on this webhook (paginated, max 100 per page).
     const remote = new Set<string>();
@@ -272,11 +285,18 @@ export async function reconcileChain(chain: string): Promise<{
       const res = await fetchAlchemy(`/webhook-addresses?${qs.toString()}`, { method: "GET" });
       if (!res.ok) {
         const body = await res.text().catch(() => "");
-        return { chain, local: local.length, remote: remote.size, added: 0, error: `list ${res.status}: ${body}` };
+        return {
+          chain,
+          local: local.length,
+          remote: remote.size,
+          added: 0,
+          error: `list ${res.status}: ${body}`,
+        };
       }
-      const json = (await res.json().catch(() => null)) as
-        | { data?: string[]; pagination?: { cursors?: { after?: string } } }
-        | null;
+      const json = (await res.json().catch(() => null)) as {
+        data?: string[];
+        pagination?: { cursors?: { after?: string } };
+      } | null;
       for (const a of json?.data ?? []) remote.add(a.toLowerCase());
       after = json?.pagination?.cursors?.after;
       if (!after || !(json?.data ?? []).length) break;
@@ -291,6 +311,8 @@ export async function reconcileChain(chain: string): Promise<{
 }
 
 /** Reconcile every supported EVM chain in parallel. */
-export async function reconcileAllEvmChains(): Promise<Array<Awaited<ReturnType<typeof reconcileChain>>>> {
+export async function reconcileAllEvmChains(): Promise<
+  Array<Awaited<ReturnType<typeof reconcileChain>>>
+> {
   return Promise.all(SUPPORTED_EVM_CHAINS.map((c) => reconcileChain(c)));
 }
