@@ -29,12 +29,15 @@ export const runExport = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context;
 
+    const { readAllRows } = await import("./paged-read");
+    const filtered = () => {
     let query = supabase
       .from("invoices")
       .select(
         "id, store_id, chain, fiat_amount, fiat_currency, crypto_amount, rate, address, status, external_order_id, description, expires_at, created_at, updated_at, stores!inner(id, name, website), transactions(tx_hash, amount, confirmations, block_height, first_seen_at, confirmed_at)"
       )
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id");
 
     if (data.storeId) query = query.eq("store_id", data.storeId);
     if (data.status) query = query.eq("status", data.status as any);
@@ -42,10 +45,12 @@ export const runExport = createServerFn({ method: "POST" })
     if (data.fromDate) query = query.gte("created_at", data.fromDate);
     if (data.toDate) query = query.lte("created_at", data.toDate);
 
-    const { data: rows, error } = await query.limit(10000);
-    if (error) throw new Error(error.message);
+      return query;
+    };
+    // Up to 10,000 sales per export, read in pages (one request stops at 1000 rows).
+    const rows = await readAllRows((from, to) => filtered().range(from, to), 10_000);
 
-    const invoices = (rows ?? []) as any[];
+    const invoices = rows as any[];
     const filenameBase = `payhme-${data.format}-${new Date().toISOString().slice(0, 10)}`;
 
     if (data.format === "json") {

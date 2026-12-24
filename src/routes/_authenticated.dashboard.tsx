@@ -1,3 +1,4 @@
+import { readAllRows } from "@/lib/paged-read";
 import { activeStores } from "@/lib/active-stores";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -33,12 +34,17 @@ function DashboardPage() {
     queryKey: ["dashboard-stats", user?.id],
     queryFn: async () => {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      const { data, error } = await supabase
-        .from("invoices")
-        .select("fiat_amount, fiat_currency, status, created_at")
-        .gte("created_at", since)
-        .in("status", ["confirmed", "overpaid"]);
-      if (error) throw error;
+      // A busy month can pass 1000 paid sales, and one request stops there.
+      const data = await readAllRows((from, to) =>
+        supabase
+          .from("invoices")
+          .select("fiat_amount, fiat_currency, status, created_at")
+          .gte("created_at", since)
+          .in("status", ["confirmed", "overpaid"])
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      );
       const count = data?.length ?? 0;
       // Assume single fiat currency per merchant for the headline; sum across all paid.
       const volume = (data ?? []).reduce((acc, r) => acc + Number(r.fiat_amount ?? 0), 0);

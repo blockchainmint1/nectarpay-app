@@ -968,13 +968,27 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
 
 
 
-  const { data: configs } = await supabaseAdmin
+  // Every store's wallets, read in pages: one request stops at 1000 rows, and
+  // a wallet that is not in this list is not watched at all.
+  const { readAllRows, readAllRowsIn } = await import("./paged-read");
+  const readConfigs = () => readAllRows((from, to) => supabaseAdmin
     .from("chain_configs")
     .select("*, stores!inner(id, owner_id, default_confirmations_required, mempool_max_usd, mempool_accept_fast, mempool_accept_slow, tsd_instant, tsd_instant_max_usd, egiving_enabled, egiving_discount_pct)")
     .not("xpub", "is", null)
-    .eq("enabled", true);
+    .eq("enabled", true)
+    .order("id")
+    .range(from, to));
+  let configs: Awaited<ReturnType<typeof readConfigs>>;
+  try {
+    configs = await readConfigs();
+  } catch (e) {
+    // As before a failed read ends this tick quietly; the next one retries.
+    console.error("[watcher] could not read wallets:", e instanceof Error ? e.message : e);
+    await finishWatcherTick();
+    return results;
+  }
 
-  if (!configs?.length) {
+  if (!configs.length) {
     await finishWatcherTick();
     return results;
   }
@@ -992,13 +1006,17 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
     try {
       if (isBtcLikeChain(chain)) {
         const cfgByStoreId = new Map(configList.map((c) => [c.store_id, c]));
-        const { data: openInvoices } = await supabaseAdmin
+        // Open sales on this network, kept to stores with a watched wallet. The
+        // store list is checked here, not sent in the request: a request listing
+        // more than about 430 stores is refused, and that would stop detection.
+        const openInvoices = (await readAllRows((from, to) => supabaseAdmin
           .from("invoices")
           .select("id, store_id, address, token_symbol, fiat_amount, status, rate, crypto_amount, created_at")
           .eq("chain", chain as ChainKind)
-          .in("store_id", configList.map((c) => c.store_id))
           .in("status", ["pending", "detected", "underpaid"])
-          .not("address", "is", null);
+          .not("address", "is", null)
+          .order("id")
+          .range(from, to))).filter((i) => cfgByStoreId.has(i.store_id));
         r.addresses = openInvoices?.length ?? 0;
 
         if (!openInvoices?.length) {
@@ -1088,14 +1106,18 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
         const key = process.env.ALCHEMY_API_KEY;
         if (!key) throw new Error("ALCHEMY_API_KEY not configured");
 
-        const { data: openInvoices } = await supabaseAdmin
+        const evmStoreIds = new Set(configList.map((c) => c.store_id));
+        const openInvoices = (await readAllRows((from, to) => supabaseAdmin
           .from("invoices")
-          .select("address, token_symbol")
+          .select("store_id, address, token_symbol")
           .in("chain", ["eth", "base", "bsc"])
-          .in("store_id", configList.map((c) => c.store_id))
           .in("status", ["pending", "detected", "underpaid"])
-          .not("address", "is", null);
-        const addrList = Array.from(new Set((openInvoices ?? []).map((a) => a.address).filter(Boolean)));
+          .not("address", "is", null)
+          .order("id")
+          .range(from, to))).filter((i) => evmStoreIds.has(i.store_id));
+        const addrList = Array.from(
+          new Set(openInvoices.map((a) => a.address).filter((a): a is string => Boolean(a))),
+        );
         // Addresses with an open stablecoin sale — the only ones the BNB Chain mistake watch reads.
         const stableAddrList = Array.from(new Set(
           (openInvoices ?? []).filter((a) => a.token_symbol && a.address).map((a) => a.address as string),
@@ -1261,18 +1283,22 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
           }
         }
 
-        const { data: addrs } = await supabaseAdmin
+        const addrs = await readAllRowsIn(configList.map((c) => c.id), (ids, from, to) => supabaseAdmin
           .from("derived_addresses")
           .select("address")
-          .in("chain_config_id", configList.map((c) => c.id));
+          .in("chain_config_id", ids)
+          .order("id")
+          .range(from, to));
         // Only wallets with an open Tron sale can be paid; skip the rest.
-        const { data: tronOpen } = await supabaseAdmin
+        const tronStoreIds = new Set(configList.map((c) => c.store_id));
+        const tronOpen = (await readAllRows((from, to) => supabaseAdmin
           .from("invoices")
-          .select("address, created_at")
+          .select("store_id, address, created_at")
           .eq("chain", "tron")
-          .in("store_id", configList.map((c) => c.store_id))
           .in("status", ["pending", "detected", "underpaid"])
-          .not("address", "is", null);
+          .not("address", "is", null)
+          .order("id")
+          .range(from, to))).filter((i) => tronStoreIds.has(i.store_id));
         const tronPlan = planOpenAddressScans((addrs ?? []).map((a) => a.address), tronOpen ?? [], PRE_INVOICE_GRACE_MS);
         r.addresses = tronPlan.size;
 
@@ -1317,13 +1343,15 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
         // ZCU: native coin only, scanned block-by-block over the public node.
         const net = ZCU_NETWORK;
         const tip = await getZcuBlockNumber(net);
-        const { data: openInvoices } = await supabaseAdmin
+        const zcuStoreIds = new Set(configList.map((c) => c.store_id));
+        const openInvoices = (await readAllRows((from, to) => supabaseAdmin
           .from("invoices")
-          .select("address")
+          .select("store_id, address")
           .eq("chain", "zcu")
-          .in("store_id", configList.map((c) => c.store_id))
           .in("status", ["pending", "detected", "underpaid"])
-          .not("address", "is", null);
+          .not("address", "is", null)
+          .order("id")
+          .range(from, to))).filter((i) => zcuStoreIds.has(i.store_id));
         const addrList = Array.from(new Set((openInvoices ?? []).map((a) => a.address as string).filter(Boolean)));
         r.addresses = addrList.length;
 
@@ -1388,19 +1416,23 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
             );
         }
 
-        const { data: addrs } = await supabaseAdmin
+        const addrs = await readAllRowsIn(configList.map((c) => c.id), (ids, from, to) => supabaseAdmin
           .from("derived_addresses")
           .select("address, store_id")
-          .in("chain_config_id", configList.map((c) => c.id));
+          .in("chain_config_id", ids)
+          .order("id")
+          .range(from, to));
         // Only wallets with an open Solana sale can be paid; each scan costs
         // one getSignaturesForAddress plus a getTransaction per signature.
-        const { data: solOpen } = await supabaseAdmin
+        const solStoreIds = new Set(configList.map((c) => c.store_id));
+        const solOpen = (await readAllRows((from, to) => supabaseAdmin
           .from("invoices")
-          .select("address, created_at")
+          .select("store_id, address, created_at")
           .eq("chain", "sol")
-          .in("store_id", configList.map((c) => c.store_id))
           .in("status", ["pending", "detected", "underpaid"])
-          .not("address", "is", null);
+          .not("address", "is", null)
+          .order("id")
+          .range(from, to))).filter((i) => solStoreIds.has(i.store_id));
         const solPlan = planOpenAddressScans((addrs ?? []).map((a) => a.address), solOpen ?? [], PRE_INVOICE_GRACE_MS);
         r.addresses = solPlan.size;
 

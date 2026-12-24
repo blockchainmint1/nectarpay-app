@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin, requireFreshAdminCode } from "@/lib/admin-guard";
+import { readAllRows, readAllRowsIn } from "@/lib/paged-read";
 
 export const getAdminOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -86,22 +87,28 @@ export const listAdminStores = createServerFn({ method: "GET" })
     const storeIds = (stores ?? []).map((s) => s.id);
 
     const [profilesRes, subsRes, invoicesRes] = await Promise.all([
-      ownerIds.length
-        ? supabaseAdmin.from("profiles").select("user_id, email, full_name").in("user_id", ownerIds)
-        : Promise.resolve({ data: [] as any[] }),
-      ownerIds.length
-        ? supabaseAdmin
-            .from("subscriptions")
-            .select("user_id, plan_id, status, current_period_end, grace_period_ends_at")
-            .in("user_id", ownerIds)
-        : Promise.resolve({ data: [] as any[] }),
-      storeIds.length
-        ? supabaseAdmin
-            .from("invoices")
-            .select("store_id, status, fiat_amount")
-            .in("store_id", storeIds)
-            .in("status", ["confirmed", "overpaid", "underpaid"])
-        : Promise.resolve({ data: [] as any[] }),
+      // Long id lists are split across requests: one listing more than about 430 ids is refused.
+      readAllRowsIn(ownerIds, (ids, from, to) =>
+        supabaseAdmin.from("profiles").select("user_id, email, full_name").in("user_id", ids).order("user_id").range(from, to),
+      ).then((data) => ({ data })),
+      readAllRowsIn(ownerIds, (ids, from, to) =>
+        supabaseAdmin
+          .from("subscriptions")
+          .select("user_id, plan_id, status, current_period_end, grace_period_ends_at")
+          .in("user_id", ids)
+          .order("user_id")
+          .range(from, to),
+      ).then((data) => ({ data })),
+      // every paid sale of these stores, in pages (one request stops at 1000 rows)
+      readAllRowsIn(storeIds, (ids, from, to) =>
+        supabaseAdmin
+          .from("invoices")
+          .select("store_id, status, fiat_amount")
+          .in("store_id", ids)
+          .in("status", ["confirmed", "overpaid", "underpaid"])
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data })),
     ]);
 
     const profileMap = new Map((profilesRes.data ?? []).map((p: any) => [p.user_id, p]));
@@ -177,38 +184,55 @@ export const listAdminMerchants = createServerFn({ method: "GET" })
     await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: allStores, error } = await supabaseAdmin
-      .from("stores")
-      .select("id, name, url_slug, owner_id, fiat_currency, business_city, business_country, admin_market, admin_rep, created_at")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    const allStores = await readAllRows((from, to) =>
+      supabaseAdmin
+        .from("stores")
+        .select("id, name, url_slug, owner_id, fiat_currency, business_city, business_country, admin_market, admin_rep, created_at")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    );
 
     const ownerIds = Array.from(new Set((allStores ?? []).map((s) => s.owner_id)));
     const storeIds = (allStores ?? []).map((s) => s.id);
 
     const [profilesRes, subsRes, invoicesRes, rolesRes] = await Promise.all([
-      ownerIds.length
-        ? supabaseAdmin
-            .from("profiles")
-            .select("user_id, email, full_name, created_at, deactivated_at, deactivated_reason")
-            .in("user_id", ownerIds)
-        : Promise.resolve({ data: [] as any[] }),
-      ownerIds.length
-        ? supabaseAdmin
-            .from("subscriptions")
-            .select("user_id, plan_id, status, current_period_end, grace_period_ends_at")
-            .in("user_id", ownerIds)
-        : Promise.resolve({ data: [] as any[] }),
-      storeIds.length
-        ? supabaseAdmin
-            .from("invoices")
-            .select("store_id, status, fiat_amount")
-            .in("store_id", storeIds)
-            .in("status", ["confirmed", "overpaid", "underpaid"])
-        : Promise.resolve({ data: [] as any[] }),
-      ownerIds.length
-        ? supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ownerIds).is("revoked_at", null)
-        : Promise.resolve({ data: [] as any[] }),
+      readAllRowsIn(ownerIds, (ids, from, to) =>
+        supabaseAdmin
+          .from("profiles")
+          .select("user_id, email, full_name, created_at, deactivated_at, deactivated_reason")
+          .in("user_id", ids)
+          .order("user_id")
+          .range(from, to),
+      ).then((data) => ({ data })),
+      readAllRowsIn(ownerIds, (ids, from, to) =>
+        supabaseAdmin
+          .from("subscriptions")
+          .select("user_id, plan_id, status, current_period_end, grace_period_ends_at")
+          .in("user_id", ids)
+          .order("user_id")
+          .range(from, to),
+      ).then((data) => ({ data })),
+      // every paid sale of these stores, in pages (one request stops at 1000 rows)
+      readAllRowsIn(storeIds, (ids, from, to) =>
+        supabaseAdmin
+          .from("invoices")
+          .select("store_id, status, fiat_amount")
+          .in("store_id", ids)
+          .in("status", ["confirmed", "overpaid", "underpaid"])
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data })),
+      readAllRowsIn(ownerIds, (ids, from, to) =>
+        supabaseAdmin
+          .from("user_roles")
+          .select("user_id, role")
+          .in("user_id", ids)
+          .is("revoked_at", null)
+          .order("user_id")
+          .order("role")
+          .range(from, to),
+      ).then((data) => ({ data })),
     ]);
 
     const profileMap = new Map((profilesRes.data ?? []).map((p: any) => [p.user_id, p]));
@@ -305,9 +329,11 @@ export const listAdminInvoices = createServerFn({ method: "GET" })
     const ownerIds = Array.from(
       new Set((data ?? []).map((inv: any) => inv.stores?.owner_id).filter(Boolean)),
     );
-    const profilesRes = ownerIds.length
-      ? await supabaseAdmin.from("profiles").select("user_id, email, full_name").in("user_id", ownerIds)
-      : { data: [] as any[] };
+    const profilesRes = {
+      data: await readAllRowsIn(ownerIds as string[], (ids, from, to) =>
+        supabaseAdmin.from("profiles").select("user_id, email, full_name").in("user_id", ids).order("user_id").range(from, to),
+      ),
+    };
     const profileMap = new Map((profilesRes.data ?? []).map((p: any) => [p.user_id, p]));
 
     return (data ?? []).map((inv: any) => {

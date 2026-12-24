@@ -258,7 +258,7 @@ export async function runLightningSweepTick(): Promise<LightningSweepResult> {
     .from("lightning_credits")
     .select("id, store_id, amount_sats")
     .is("sweep_id", null)
-    .limit(2000);
+    .limit(1000);
   if (!credits?.length) return out;
 
   const byStore = new Map<string, { ids: string[]; sats: number }>();
@@ -317,11 +317,27 @@ export async function runLightningSweepTick(): Promise<LightningSweepResult> {
       continue;
     }
 
-    // Claim the credits BEFORE broadcasting so a crash can't double-pay.
-    await supabaseAdmin
-      .from("lightning_credits")
-      .update({ sweep_id: sweep.id })
-      .in("id", agg.ids);
+    // Claim the credits BEFORE broadcasting so a crash can't double-pay. The
+    // claim is split so no request is refused for its size, and a claim that
+    // fails stops this payout: credits left unclaimed would be paid again.
+    const { chunksForFilter } = await import("./paged-read");
+    let claimError: string | null = null;
+    for (const ids of chunksForFilter(agg.ids)) {
+      const { error } = await supabaseAdmin.from("lightning_credits").update({ sweep_id: sweep.id }).in("id", ids);
+      if (error) {
+        claimError = error.message;
+        break;
+      }
+    }
+    if (claimError) {
+      console.error("[lightning] could not claim credits, payout skipped:", claimError);
+      await supabaseAdmin.from("lightning_credits").update({ sweep_id: null }).eq("sweep_id", sweep.id);
+      await supabaseAdmin
+        .from("lightning_sweeps")
+        .update({ status: "failed", error: `claim failed: ${claimError}`.slice(0, 500) })
+        .eq("id", sweep.id);
+      continue;
+    }
 
     try {
       const txid = await lndSendCoins(payoutAddress, agg.sats, SWEEP_FEE_SAT_PER_VBYTE);
@@ -340,10 +356,7 @@ export async function runLightningSweepTick(): Promise<LightningSweepResult> {
         .update({ status: "failed", error: msg.slice(0, 500) })
         .eq("id", sweep.id);
       // Release the credits so the next tick can retry.
-      await supabaseAdmin
-        .from("lightning_credits")
-        .update({ sweep_id: null })
-        .in("id", agg.ids);
+      await supabaseAdmin.from("lightning_credits").update({ sweep_id: null }).eq("sweep_id", sweep.id);
     }
   }
 

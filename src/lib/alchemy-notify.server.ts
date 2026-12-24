@@ -168,21 +168,21 @@ async function getOrCreateWebhook(chain: string): Promise<WebhookRow> {
  * unregistered with Alchemy.
  */
 export async function allDerivedEvmAddresses(db: SupabaseClient<Database>): Promise<string[]> {
-  const PAGE = 1000;
-  const seen = new Set<string>();
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db
-      .from("derived_addresses")
-      .select("address, chain_configs!inner(chain)")
-      .eq("chain_configs.chain", "eth")
-      .order("id")
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(`derived_addresses: ${error.message}`);
-    const rows = (data ?? []) as Array<{ address: string }>;
-    for (const r of rows) seen.add(r.address.toLowerCase());
-    if (rows.length < PAGE) break;
+  const { readAllRows } = await import("./paged-read");
+  let rows: Array<{ address: string }>;
+  try {
+    rows = await readAllRows((from, to) =>
+      db
+        .from("derived_addresses")
+        .select("address, chain_configs!inner(chain)")
+        .eq("chain_configs.chain", "eth")
+        .order("id")
+        .range(from, to),
+    );
+  } catch (e) {
+    throw new Error(`derived_addresses: ${e instanceof Error ? e.message : "read failed"}`);
   }
-  return Array.from(seen);
+  return Array.from(new Set(rows.map((r) => r.address.toLowerCase())));
 }
 
 /** Low-level PATCH — Alchemy caps payload size, so we chunk. */

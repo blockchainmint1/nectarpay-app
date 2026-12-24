@@ -35,10 +35,36 @@ export const listUnfinishedStores = createServerFn({ method: "GET" })
     const ids = (stores ?? []).map((s) => s.id);
     if (!ids.length) return [];
 
+    // Up to 1000 stores each have several wallets and many sales: read all three lists in pages.
+    // The id list is split across requests too: one listing more than about 430 ids is refused.
+    const { readAllRowsIn } = await import("@/lib/paged-read");
     const [chains, terms, invs] = await Promise.all([
-      supabaseAdmin.from("chain_configs").select("store_id, chain, enabled, xpub, xpub_or_address").in("store_id", ids),
-      supabaseAdmin.from("terminals").select("store_id").in("store_id", ids).is("revoked_at", null),
-      supabaseAdmin.from("invoices").select("store_id, created_at").in("store_id", ids).in("status", ["confirmed", "overpaid", "underpaid"]),
+      readAllRowsIn(ids, (part, from, to) =>
+        supabaseAdmin
+          .from("chain_configs")
+          .select("store_id, chain, enabled, xpub, xpub_or_address")
+          .in("store_id", part)
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data })),
+      readAllRowsIn(ids, (part, from, to) =>
+        supabaseAdmin
+          .from("terminals")
+          .select("store_id")
+          .in("store_id", part)
+          .is("revoked_at", null)
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data })),
+      readAllRowsIn(ids, (part, from, to) =>
+        supabaseAdmin
+          .from("invoices")
+          .select("store_id, created_at")
+          .in("store_id", part)
+          .in("status", ["confirmed", "overpaid", "underpaid"])
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data })),
     ]);
 
     const live = new Set<string>();
@@ -58,9 +84,9 @@ export const listUnfinishedStores = createServerFn({ method: "GET" })
 
     const pending = (stores ?? []).filter((s) => !live.has(s.id));
     const owners = Array.from(new Set(pending.map((s) => s.owner_id)));
-    const { data: profiles } = owners.length
-      ? await supabaseAdmin.from("profiles").select("user_id, email").in("user_id", owners)
-      : { data: [] as { user_id: string; email: string | null }[] };
+    const profiles = await readAllRowsIn(owners, (part, from, to) =>
+      supabaseAdmin.from("profiles").select("user_id, email").in("user_id", part).order("user_id").range(from, to),
+    );
     const email = new Map((profiles ?? []).map((p) => [p.user_id, p.email]));
 
     return pending.map((s) => {

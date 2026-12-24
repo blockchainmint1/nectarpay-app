@@ -88,6 +88,8 @@ async function fetchInvoices(
   supabase: AnyClient,
   filters: { storeId?: string | null; chain?: string | null; from: string; to: string },
 ): Promise<InvoiceRow[]> {
+  const { readAllRows } = await import("./paged-read");
+  const filtered = () => {
   let q = supabase
     .from("invoices")
     .select(
@@ -96,14 +98,15 @@ async function fetchInvoices(
     .gte("created_at", filters.from)
     .lte("created_at", filters.to)
     .order("created_at", { ascending: true })
-    .limit(20000);
+    .order("id");
 
   if (filters.storeId) q = q.eq("store_id", filters.storeId);
   if (filters.chain) q = q.eq("chain", filters.chain);
-
-  const { data, error } = await q;
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => ({
+  return q;
+  };
+  // Up to 20,000 sales per report, read in pages (one request stops at 1000 rows).
+  const data = await readAllRows<unknown>((from, to) => filtered().range(from, to), 20_000);
+  return data.map((r: any) => ({
     ...r,
     stores: Array.isArray(r.stores) ? r.stores[0] : r.stores,
   })) as InvoiceRow[];
