@@ -192,6 +192,7 @@ function AdminNotice() {
             <span className="font-medium">{q.data.subject}</span>
             <span className="ml-4 text-muted-foreground">Replies go to: </span>
             <span className="font-medium">{q.data.replyTo}</span>
+            <span className="ml-1 text-muted-foreground">(not read; the email points to the Help page)</span>
           </div>
           <iframe
             title="Email preview"

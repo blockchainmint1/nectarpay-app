@@ -41,3 +41,16 @@ export function signInCodeMessage(error: SignInCodeError): string {
     case "SEND_FAILED": return "We couldn't send your code. Please try again in a moment.";
   }
 }
+
+/**
+ * The code as it is shown in the email and on the sign-in screen: two equal
+ * groups ("1234 5678"), so it is easy to read across and type. A code that is
+ * not all digits, or not an even length, is returned unchanged. The sign-in
+ * screens strip the space, so a pasted "1234 5678" works.
+ */
+export function formatSignInCode(code: string, separator = " "): string {
+  const digits = code.trim();
+  if (!/^\d{6,10}$/.test(digits) || digits.length % 2 !== 0) return digits;
+  const half = digits.length / 2;
+  return `${digits.slice(0, half)}${separator}${digits.slice(half)}`;
+}

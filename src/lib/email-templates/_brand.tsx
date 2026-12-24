@@ -164,6 +164,8 @@ interface ShellProps {
   preview: string
   siteName?: string
   tagline?: string
+  /** Extra CSS for the head (dark-mode rules). Keep it free of >, & and quotes: React may escape them. */
+  css?: string
   children: React.ReactNode
 }
 
@@ -172,11 +174,12 @@ export function EmailShell({
   preview,
   siteName = 'Nectar.Pay',
   tagline = 'One drop-in script. Zero card fees. Merchant-first crypto payments.',
+  css,
   children,
 }: ShellProps) {
   return (
     <Html lang="en" dir="ltr">
-      <Head />
+      <Head>{css ? <style>{css}</style> : null}</Head>
       <Preview>{preview}</Preview>
       <Body style={styles.main}>
         <Container style={styles.container}>

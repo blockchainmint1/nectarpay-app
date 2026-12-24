@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  PLATFORM_MOVE_HELP_URL,
+  PLATFORM_MOVE_REPLY_TO,
   PLATFORM_MOVE_SUBJECT,
   platformNoticeRecipients,
   renderPlatformMoveNoticeHtml,
@@ -60,6 +62,20 @@ describe("platform move notice: who receives it", () => {
 describe("platform move notice: what it says", () => {
   const html = renderPlatformMoveNoticeHtml();
   const text = renderPlatformMoveNoticeText();
+
+  it("sends replies to the no-reply sender and points feedback at the Help page instead", () => {
+    const sender = readFileSync("src/lib/email/ses.server.ts", "utf8").match(
+      /const SENDER = "[^<]*<([^>]+)>"/,
+    )?.[1];
+    expect(PLATFORM_MOVE_REPLY_TO).toBe(sender);
+    expect(PLATFORM_MOVE_HELP_URL).toBe("https://app.nectar-pay.com/help");
+    for (const version of [html, text]) {
+      expect(version).toContain(PLATFORM_MOVE_HELP_URL);
+      expect(version).toContain("Replies to this email are not read");
+      expect(version).not.toMatch(/reply to this email and tell us/i);
+      expect(version).not.toContain("hello@");
+    }
+  });
 
   it("tells members the three things to do, in both versions", () => {
     for (const body of [html, text]) {

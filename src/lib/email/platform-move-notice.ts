@@ -5,7 +5,9 @@
 
 export const PLATFORM_MOVE_NOTICE_LABEL = "platform_move_notice";
 export const PLATFORM_MOVE_SUBJECT = "NectarPay has moved to a new home: two quick steps for you";
-export const PLATFORM_MOVE_REPLY_TO = "hello@nectar-pay.com";
+// Replies go to the sending address, which nobody reads; the email sends people to the Help page instead.
+export const PLATFORM_MOVE_REPLY_TO = "noreply@nectar-pay.com";
+export const PLATFORM_MOVE_HELP_URL = "https://app.nectar-pay.com/help";
 
 const APP = "https://app.nectar-pay.com";
 const NAVY = "#0D1B33";
@@ -107,7 +109,7 @@ export function renderPlatformMoveNoticeHtml(): string {
         </table>
       </td></tr>
       <tr><td style="padding:22px 32px 34px;background:#ffffff;">
-        <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#4B5563;">If anything looks different or does not work the way it used to, reply to this email and tell us. Every report helps, and a real person reads each one.</p>
+        <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#4B5563;">If anything looks different or does not work the way it used to, please tell us at <a href="${PLATFORM_MOVE_HELP_URL}" style="color:#B45309;font-weight:700;text-decoration:underline;">app.nectar-pay.com/help</a>. Every report helps, and a real person reads each one. Replies to this email are not read.</p>
         <p style="margin:0;font-size:14px;line-height:1.6;color:#4B5563;">Thank you for your patience, and for building honest payments with us.</p>
         <p style="margin:14px 0 0;font-size:14px;line-height:1.6;font-weight:800;color:${NAVY};">The NectarPay team</p>
       </td></tr>
@@ -138,7 +140,7 @@ export function renderPlatformMoveNoticeText(): string {
     "STAY SAFE",
     "We will never ask for your recovery phrase, private keys or sign-in codes, by email, text or chat. Always check that the address bar says app.nectar-pay.com before you sign in.",
     "",
-    "If anything looks different or does not work the way it used to, reply to this email and tell us. A real person reads each one.",
+    `If anything looks different or does not work the way it used to, please tell us at ${PLATFORM_MOVE_HELP_URL}. A real person reads each one. Replies to this email are not read.`,
     "",
     "Thank you for your patience, and for building honest payments with us.",
     "The NectarPay team",
