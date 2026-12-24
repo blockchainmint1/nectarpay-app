@@ -99,7 +99,7 @@ describe("lists that can outgrow one page are read in pages", () => {
     "%s pages its sales read",
     (file) => {
       const s = readFileSync(file, "utf8");
-      expect(s).toMatch(/readAllRows\(\(from, to\) => filtered\(\)\.range\(from, to\), \d/);
+      expect(s).toMatch(/readAllRows(<\w+>)?\(\(from, to\) => filtered\(\)\.range\(from, to\), \d/);
       expect(s).toMatch(/\.order\("created_at", \{ ascending: (true|false) \}\)\s*\.order\("id"\)/);
     },
   );
