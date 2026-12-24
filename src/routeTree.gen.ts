@@ -85,13 +85,13 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminCardPartnersRouteImport } from './routes/_authenticated.admin.card-partners'
 import { Route as AuthenticatedAdminCrmRouteImport } from './routes/_authenticated.admin.crm'
 import { Route as AuthenticatedAdminEgivingRouteImport } from './routes/_authenticated.admin.egiving'
+import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated.admin.emails'
 import { Route as AuthenticatedAdminFastRouteImport } from './routes/_authenticated.admin.fast'
 import { Route as AuthenticatedAdminGiveRouteImport } from './routes/_authenticated.admin.give'
 import { Route as AuthenticatedAdminInvoicesRouteImport } from './routes/_authenticated.admin.invoices'
 import { Route as AuthenticatedAdminKnowledgeRouteImport } from './routes/_authenticated.admin.knowledge'
 import { Route as AuthenticatedAdminLightningRouteImport } from './routes/_authenticated.admin.lightning'
 import { Route as AuthenticatedAdminMerchantsRouteImport } from './routes/_authenticated.admin.merchants'
-import { Route as AuthenticatedAdminNoticeRouteImport } from './routes/_authenticated.admin.notice'
 import { Route as AuthenticatedAdminProspectorRouteImport } from './routes/_authenticated.admin.prospector'
 import { Route as AuthenticatedAdminSetupRouteImport } from './routes/_authenticated.admin.setup'
 import { Route as AuthenticatedAdminUpdatesRouteImport } from './routes/_authenticated.admin.updates'
@@ -576,6 +576,12 @@ const AuthenticatedAdminEgivingRoute =
     path: '/egiving',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminEmailsRoute =
+  AuthenticatedAdminEmailsRouteImport.update({
+    id: '/emails',
+    path: '/emails',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminFastRoute = AuthenticatedAdminFastRouteImport.update({
   id: '/fast',
   path: '/fast',
@@ -608,12 +614,6 @@ const AuthenticatedAdminMerchantsRoute =
   AuthenticatedAdminMerchantsRouteImport.update({
     id: '/merchants',
     path: '/merchants',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminNoticeRoute =
-  AuthenticatedAdminNoticeRouteImport.update({
-    id: '/notice',
-    path: '/notice',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminProspectorRoute =
@@ -1251,13 +1251,13 @@ export interface FileRoutesByFullPath {
   '/admin/card-partners': typeof AuthenticatedAdminCardPartnersRoute
   '/admin/crm': typeof AuthenticatedAdminCrmRouteWithChildren
   '/admin/egiving': typeof AuthenticatedAdminEgivingRoute
+  '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/fast': typeof AuthenticatedAdminFastRoute
   '/admin/give': typeof AuthenticatedAdminGiveRoute
   '/admin/invoices': typeof AuthenticatedAdminInvoicesRoute
   '/admin/knowledge': typeof AuthenticatedAdminKnowledgeRouteWithChildren
   '/admin/lightning': typeof AuthenticatedAdminLightningRoute
   '/admin/merchants': typeof AuthenticatedAdminMerchantsRoute
-  '/admin/notice': typeof AuthenticatedAdminNoticeRoute
   '/admin/prospector': typeof AuthenticatedAdminProspectorRoute
   '/admin/setup': typeof AuthenticatedAdminSetupRoute
   '/admin/updates': typeof AuthenticatedAdminUpdatesRoute
@@ -1428,12 +1428,12 @@ export interface FileRoutesByTo {
   '/account/users': typeof AuthenticatedAccountUsersRoute
   '/admin/card-partners': typeof AuthenticatedAdminCardPartnersRoute
   '/admin/egiving': typeof AuthenticatedAdminEgivingRoute
+  '/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/admin/fast': typeof AuthenticatedAdminFastRoute
   '/admin/give': typeof AuthenticatedAdminGiveRoute
   '/admin/invoices': typeof AuthenticatedAdminInvoicesRoute
   '/admin/lightning': typeof AuthenticatedAdminLightningRoute
   '/admin/merchants': typeof AuthenticatedAdminMerchantsRoute
-  '/admin/notice': typeof AuthenticatedAdminNoticeRoute
   '/admin/prospector': typeof AuthenticatedAdminProspectorRoute
   '/admin/setup': typeof AuthenticatedAdminSetupRoute
   '/admin/updates': typeof AuthenticatedAdminUpdatesRoute
@@ -1610,13 +1610,13 @@ export interface FileRoutesById {
   '/_authenticated/admin/card-partners': typeof AuthenticatedAdminCardPartnersRoute
   '/_authenticated/admin/crm': typeof AuthenticatedAdminCrmRouteWithChildren
   '/_authenticated/admin/egiving': typeof AuthenticatedAdminEgivingRoute
+  '/_authenticated/admin/emails': typeof AuthenticatedAdminEmailsRoute
   '/_authenticated/admin/fast': typeof AuthenticatedAdminFastRoute
   '/_authenticated/admin/give': typeof AuthenticatedAdminGiveRoute
   '/_authenticated/admin/invoices': typeof AuthenticatedAdminInvoicesRoute
   '/_authenticated/admin/knowledge': typeof AuthenticatedAdminKnowledgeRouteWithChildren
   '/_authenticated/admin/lightning': typeof AuthenticatedAdminLightningRoute
   '/_authenticated/admin/merchants': typeof AuthenticatedAdminMerchantsRoute
-  '/_authenticated/admin/notice': typeof AuthenticatedAdminNoticeRoute
   '/_authenticated/admin/prospector': typeof AuthenticatedAdminProspectorRoute
   '/_authenticated/admin/setup': typeof AuthenticatedAdminSetupRoute
   '/_authenticated/admin/updates': typeof AuthenticatedAdminUpdatesRoute
@@ -1794,13 +1794,13 @@ export interface FileRouteTypes {
     | '/admin/card-partners'
     | '/admin/crm'
     | '/admin/egiving'
+    | '/admin/emails'
     | '/admin/fast'
     | '/admin/give'
     | '/admin/invoices'
     | '/admin/knowledge'
     | '/admin/lightning'
     | '/admin/merchants'
-    | '/admin/notice'
     | '/admin/prospector'
     | '/admin/setup'
     | '/admin/updates'
@@ -1971,12 +1971,12 @@ export interface FileRouteTypes {
     | '/account/users'
     | '/admin/card-partners'
     | '/admin/egiving'
+    | '/admin/emails'
     | '/admin/fast'
     | '/admin/give'
     | '/admin/invoices'
     | '/admin/lightning'
     | '/admin/merchants'
-    | '/admin/notice'
     | '/admin/prospector'
     | '/admin/setup'
     | '/admin/updates'
@@ -2152,13 +2152,13 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/card-partners'
     | '/_authenticated/admin/crm'
     | '/_authenticated/admin/egiving'
+    | '/_authenticated/admin/emails'
     | '/_authenticated/admin/fast'
     | '/_authenticated/admin/give'
     | '/_authenticated/admin/invoices'
     | '/_authenticated/admin/knowledge'
     | '/_authenticated/admin/lightning'
     | '/_authenticated/admin/merchants'
-    | '/_authenticated/admin/notice'
     | '/_authenticated/admin/prospector'
     | '/_authenticated/admin/setup'
     | '/_authenticated/admin/updates'
@@ -2846,6 +2846,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminEgivingRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/emails': {
+      id: '/_authenticated/admin/emails'
+      path: '/emails'
+      fullPath: '/admin/emails'
+      preLoaderRoute: typeof AuthenticatedAdminEmailsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/fast': {
       id: '/_authenticated/admin/fast'
       path: '/fast'
@@ -2886,13 +2893,6 @@ declare module '@tanstack/react-router' {
       path: '/merchants'
       fullPath: '/admin/merchants'
       preLoaderRoute: typeof AuthenticatedAdminMerchantsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/notice': {
-      id: '/_authenticated/admin/notice'
-      path: '/notice'
-      fullPath: '/admin/notice'
-      preLoaderRoute: typeof AuthenticatedAdminNoticeRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/prospector': {
@@ -3656,13 +3656,13 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminCardPartnersRoute: typeof AuthenticatedAdminCardPartnersRoute
   AuthenticatedAdminCrmRoute: typeof AuthenticatedAdminCrmRouteWithChildren
   AuthenticatedAdminEgivingRoute: typeof AuthenticatedAdminEgivingRoute
+  AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
   AuthenticatedAdminFastRoute: typeof AuthenticatedAdminFastRoute
   AuthenticatedAdminGiveRoute: typeof AuthenticatedAdminGiveRoute
   AuthenticatedAdminInvoicesRoute: typeof AuthenticatedAdminInvoicesRoute
   AuthenticatedAdminKnowledgeRoute: typeof AuthenticatedAdminKnowledgeRouteWithChildren
   AuthenticatedAdminLightningRoute: typeof AuthenticatedAdminLightningRoute
   AuthenticatedAdminMerchantsRoute: typeof AuthenticatedAdminMerchantsRoute
-  AuthenticatedAdminNoticeRoute: typeof AuthenticatedAdminNoticeRoute
   AuthenticatedAdminProspectorRoute: typeof AuthenticatedAdminProspectorRoute
   AuthenticatedAdminSetupRoute: typeof AuthenticatedAdminSetupRoute
   AuthenticatedAdminUpdatesRoute: typeof AuthenticatedAdminUpdatesRoute
@@ -3674,6 +3674,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminCardPartnersRoute: AuthenticatedAdminCardPartnersRoute,
   AuthenticatedAdminCrmRoute: AuthenticatedAdminCrmRouteWithChildren,
   AuthenticatedAdminEgivingRoute: AuthenticatedAdminEgivingRoute,
+  AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
   AuthenticatedAdminFastRoute: AuthenticatedAdminFastRoute,
   AuthenticatedAdminGiveRoute: AuthenticatedAdminGiveRoute,
   AuthenticatedAdminInvoicesRoute: AuthenticatedAdminInvoicesRoute,
@@ -3681,7 +3682,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
     AuthenticatedAdminKnowledgeRouteWithChildren,
   AuthenticatedAdminLightningRoute: AuthenticatedAdminLightningRoute,
   AuthenticatedAdminMerchantsRoute: AuthenticatedAdminMerchantsRoute,
-  AuthenticatedAdminNoticeRoute: AuthenticatedAdminNoticeRoute,
   AuthenticatedAdminProspectorRoute: AuthenticatedAdminProspectorRoute,
   AuthenticatedAdminSetupRoute: AuthenticatedAdminSetupRoute,
   AuthenticatedAdminUpdatesRoute: AuthenticatedAdminUpdatesRoute,

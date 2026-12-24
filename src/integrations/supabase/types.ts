@@ -2392,6 +2392,88 @@ export type Database = {
         }
         Relationships: []
       }
+      member_broadcast_recipients: {
+        Row: {
+          broadcast_id: string
+          claimed_at: string | null
+          email: string
+          error: string | null
+          sent_at: string | null
+          status: string
+          tries: number
+        }
+        ComputedFields: never
+        Insert: {
+          broadcast_id: string
+          claimed_at?: string | null
+          email: string
+          error?: string | null
+          sent_at?: string | null
+          status?: string
+          tries?: number
+        }
+        Update: {
+          broadcast_id?: string
+          claimed_at?: string | null
+          email?: string
+          error?: string | null
+          sent_at?: string | null
+          status?: string
+          tries?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_broadcast_recipients_broadcast_id_fkey"
+            columns: ["broadcast_id"]
+            isOneToOne: false
+            referencedRelation: "member_broadcasts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      member_broadcasts: {
+        Row: {
+          created_at: string
+          created_by: string
+          file_name: string | null
+          finished_at: string | null
+          html: string
+          id: string
+          started_at: string | null
+          started_by: string | null
+          status: string
+          subject: string
+          text_body: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          file_name?: string | null
+          finished_at?: string | null
+          html: string
+          id?: string
+          started_at?: string | null
+          started_by?: string | null
+          status?: string
+          subject: string
+          text_body: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          file_name?: string | null
+          finished_at?: string | null
+          html?: string
+          id?: string
+          started_at?: string | null
+          started_by?: string | null
+          status?: string
+          subject?: string
+          text_body?: string
+        }
+        Relationships: []
+      }
       retired_txc_deposit_addresses: {
         Row: {
           address: string
@@ -3820,6 +3902,25 @@ export type Database = {
       apply_nectargive_snapshot: {
         Args: { _approved?: boolean; _snapshot: Json }
         Returns: Json
+      }
+      claim_member_broadcast_batch: {
+        Args: {
+          _broadcast_id: string
+          _limit: number
+        }
+        Returns: {
+          email: string
+        }[]
+      }
+      member_broadcast_counts: {
+        Args: {
+          _broadcast_ids: string[]
+        }
+        Returns: {
+          broadcast_id: string
+          n: number
+          status: string
+        }[]
       }
       bump_public_rate: {
         Args: {

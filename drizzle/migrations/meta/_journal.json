@@ -631,6 +631,13 @@
       "when": 1798050260018,
       "tag": "0089_retired_txc_deposit_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798136660018,
+      "tag": "0090_member_broadcasts",
+      "breakpoints": true
     }
   ]
 }
