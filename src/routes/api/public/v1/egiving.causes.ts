@@ -24,7 +24,11 @@ export const Route = createFileRoute("/api/public/v1/egiving/causes")({
         if (!parsed.success) {
           return Response.json({ error: { code: "invalid_query", message: "q ≤ 60 chars; code is 2–12 letters/digits" } }, { status: 400, headers: CORS });
         }
-        const secret = process.env.EGIVING_LIST_SIGNING_KEY;
+        const { giveListSecret } = await import("@/lib/egiving-causes");
+        const secret = giveListSecret(
+          process.env.GIVE_LIST_KEY,
+          process.env.EGIVING_LIST_SIGNING_KEY,
+        );
         if (!secret) return Response.json({ error: { code: "unavailable", message: "Signing not configured" } }, { status: 503, headers: CORS });
         try {
           const url = process.env.SUPABASE_URL!;

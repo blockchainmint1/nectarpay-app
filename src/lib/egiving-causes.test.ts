@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSignedList, filterCauses, signerKey, type Cause } from "./egiving-causes";
+import { buildSignedList, filterCauses, giveListSecret, signerAddress, signerKey, type Cause } from "./egiving-causes";
 import { EGIVING_PROGRAM_ADDRESS } from "./egiving";
 import { verifyTxcSignature } from "./wallet-signature.server";
 
@@ -31,5 +31,35 @@ describe("eGiving cause list", () => {
     const list = buildSignedList(causes, signerKey("test-secret"));
     const tampered = list.signed_payload.replace(EGIVING_PROGRAM_ADDRESS, "ToaRhmGqAW7PyvPJvbLJo69mnZwhaaA1vu");
     expect(verifyTxcSignature({ address: list.signer, message: tampered, signature: list.signature })).toBe(false);
+  });
+});
+
+describe("Give list signing secret", () => {
+  it("prefers GIVE_LIST_KEY over the older name", () => {
+    expect(giveListSecret("new-value", "old-value")).toBe("new-value");
+  });
+
+  it("falls back to the older name and signs with the same address as before", () => {
+    const picked = giveListSecret(undefined, "old-value");
+    expect(picked).toBe("old-value");
+    expect(signerAddress(signerKey(picked!))).toBe(signerAddress(signerKey("old-value")));
+  });
+
+  it("treats blank values as not set and trims stray whitespace", () => {
+    expect(giveListSecret("", "")).toBeUndefined();
+    expect(giveListSecret("   ", undefined)).toBeUndefined();
+    expect(giveListSecret("  ", "old-value")).toBe("old-value");
+    expect(giveListSecret(" new-value\n", "old-value")).toBe("new-value");
+  });
+
+  it("the route reads only these names from the server settings", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/routes/api/public/v1/egiving.causes.ts", "utf8");
+    expect([...new Set(src.match(/process\.env\.[A-Z_]+/g))].sort()).toEqual([
+      "process.env.EGIVING_LIST_SIGNING_KEY",
+      "process.env.GIVE_LIST_KEY",
+      "process.env.SUPABASE_PUBLISHABLE_KEY",
+      "process.env.SUPABASE_URL",
+    ]);
   });
 });

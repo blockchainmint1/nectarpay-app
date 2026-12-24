@@ -55,6 +55,19 @@ export function txcMessageHash(message: string): Uint8Array {
   return sha256(sha256(buf));
 }
 
+/**
+ * The server secret the list is signed with. GIVE_LIST_KEY is the current
+ * name; EGIVING_LIST_SIGNING_KEY is the older name, still accepted so a server
+ * that has only the old one keeps signing with the same address. Blank values
+ * count as not set. Wallets never hold this: they pin the signer address.
+ */
+export function giveListSecret(
+  current: string | undefined,
+  legacy: string | undefined,
+): string | undefined {
+  return current?.trim() || legacy?.trim() || undefined;
+}
+
 /** Private key is derived from the server secret, so the secret never needs to be key-shaped. */
 export function signerKey(secret: string): Uint8Array {
   return sha256(new TextEncoder().encode(`nectarpay-egiving-causes:${secret}`));
