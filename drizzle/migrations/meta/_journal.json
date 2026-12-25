@@ -638,6 +638,13 @@
       "when": 1798136660018,
       "tag": "0090_member_broadcasts",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798160881961,
+      "tag": "0091_give_sale_shares",
+      "breakpoints": true
     }
   ]
 }

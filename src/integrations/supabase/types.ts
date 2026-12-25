@@ -1096,6 +1096,58 @@ export type Database = {
           },
         ]
       }
+      give_sale_shares: {
+        Row: {
+          given_amount: number
+          invoice_id: string
+          merchant_amount: number
+          paid_at: string | null
+          program_amount: number
+          recipients: Json
+          resolved_at: string
+          store_id: string
+          txid: string
+        }
+        ComputedFields: never
+        Insert: {
+          given_amount?: number
+          invoice_id: string
+          merchant_amount?: number
+          paid_at?: string | null
+          program_amount?: number
+          recipients?: Json
+          resolved_at?: string
+          store_id: string
+          txid: string
+        }
+        Update: {
+          given_amount?: number
+          invoice_id?: string
+          merchant_amount?: number
+          paid_at?: string | null
+          program_amount?: number
+          recipients?: Json
+          resolved_at?: string
+          store_id?: string
+          txid?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "give_sale_shares_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "give_sale_shares_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hme_give_sync: {
         Row: {
           backup: Json | null

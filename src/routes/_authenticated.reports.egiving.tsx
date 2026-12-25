@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useReportData, money } from "@/components/reports/report-context";
 import { useReportTimeZone } from "@/components/reports/report-context";
@@ -120,7 +120,12 @@ function EgivingReport() {
         <p className="text-sm text-muted-foreground">
           Every sale here was marked paid in full. The community discount is the share the customer's
           payment sent to their charitable organization and the eGiving program instead of to you.
-          Check with your accountant on how to record it.
+          Check with your accountant on how to record it. To see which causes your sales supported,
+          open{" "}
+          <Link to="/give" className="underline underline-offset-2">
+            Give
+          </Link>
+          .
         </p>
       </Panel>
     </div>

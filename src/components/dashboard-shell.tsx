@@ -12,6 +12,7 @@ import {
   UserRound,
   SearchCheck,
   BarChart3,
+  HeartHandshake,
   Users,
 } from "lucide-react";
 
@@ -61,6 +62,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
           <NavItem to="/reports" icon={<BarChart3 className="h-4 w-4" />}>
             Reports
+          </NavItem>
+          <NavItem to="/give" icon={<HeartHandshake className="h-4 w-4" />}>
+            Give
           </NavItem>
           <NavItem to="/customers" icon={<Users className="h-4 w-4" />}>
             Customers
@@ -148,6 +152,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           ]}
           more={[
             { to: "/reports", label: "Reports", icon: <BarChart3 className="h-4 w-4" /> },
+            { to: "/give", label: "Give", icon: <HeartHandshake className="h-4 w-4" /> },
             { to: "/customers", label: "Customers", icon: <Users className="h-4 w-4" /> },
             { to: "/notifications", label: "Notifications", icon: <Bell className="h-4 w-4" /> },
             { to: "/exports", label: "Exports", icon: <Download className="h-4 w-4" /> },
