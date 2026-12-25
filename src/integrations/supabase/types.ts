@@ -1098,38 +1098,59 @@ export type Database = {
       }
       give_sale_shares: {
         Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
           given_amount: number
           invoice_id: string
+          last_error: string | null
+          last_tried_at: string | null
           merchant_amount: number
-          paid_at: string | null
+          next_try_at: string
+          paid_at: string
           program_amount: number
           recipients: Json
-          resolved_at: string
+          resolved_at: string | null
+          status: string
           store_id: string
-          txid: string
+          txid: string | null
         }
         ComputedFields: never
         Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
           given_amount?: number
           invoice_id: string
+          last_error?: string | null
+          last_tried_at?: string | null
           merchant_amount?: number
-          paid_at?: string | null
+          next_try_at?: string
+          paid_at?: string
           program_amount?: number
           recipients?: Json
-          resolved_at?: string
+          resolved_at?: string | null
+          status?: string
           store_id: string
-          txid: string
+          txid?: string | null
         }
         Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
           given_amount?: number
           invoice_id?: string
+          last_error?: string | null
+          last_tried_at?: string | null
           merchant_amount?: number
-          paid_at?: string | null
+          next_try_at?: string
+          paid_at?: string
           program_amount?: number
           recipients?: Json
-          resolved_at?: string
+          resolved_at?: string | null
+          status?: string
           store_id?: string
-          txid?: string
+          txid?: string | null
         }
         Relationships: [
           {
@@ -4030,6 +4051,13 @@ export type Database = {
         }[]
       }
       get_public_directory: { Args: { _since?: string }; Returns: Json }
+      claim_give_sale_shares: {
+        Args: { _invoice_ids?: string[]; _limit: number }
+        Returns: {
+          attempts: number
+          invoice_id: string
+        }[]
+      }
       get_public_egiving_causes: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4042,6 +4070,10 @@ export type Database = {
         }[]
       }
       get_public_sticker: { Args: { _code: string }; Returns: Json }
+      give_overview: {
+        Args: { _from?: string; _store?: string }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

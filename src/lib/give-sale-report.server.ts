@@ -12,7 +12,7 @@ async function admin() {
   return supabaseAdmin;
 }
 
-export async function txOutputs(txid: string): Promise<{ outputs: SplitOutput[]; paidAt: string | null } | null> {
+async function txOutputs(txid: string): Promise<{ outputs: SplitOutput[]; paidAt: string | null } | null> {
   const { TXC_NETWORK } = await import("./chains/networks");
   const { omniPayloadOf } = await import("./chains/omni.server");
   const res = await fetch(`${TXC_NETWORK.esploraBase}/tx/${txid}`, { signal: AbortSignal.timeout(8000) });

@@ -948,6 +948,15 @@ export async function runWatcherTick(): Promise<WatcherResult[]> {
     console.error("[watcher] give report failed:", (e as Error).message);
   }
 
+  // Where each paid Give sale's money went, read from the chain for the
+  // merchant Give page (queued by a trigger, each sale retried on its own).
+  try {
+    const { processGiveShares } = await import("./give-shares.server");
+    await processGiveShares({ deadlineMs: 20_000 });
+  } catch (e) {
+    console.error("[watcher] give shares failed:", (e as Error).message);
+  }
+
   // Risky-change alerts (webhooks, admins, API keys, terminals, code lockouts).
   try {
     const { dispatchSecurityEvents } = await import("./security-events.server");

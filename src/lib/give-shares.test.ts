@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { omniPayloadOf } from "./chains/omni.server";
 import { EGIVING_PROGRAM_ADDRESS } from "./egiving";
 import {
+  GIVE_PAGE_MAX,
+  GIVE_REVIEW_RETRY_MINUTES,
   giveRangeStart,
+  giveSplitProblem,
+  nextGiveTry,
+  parseGiveSummary,
   parseRecipients,
   splitGiveOutputs,
-  summarizeGive,
   UNNAMED_CAUSE,
-  type GiveSale,
 } from "./give-shares";
 import tx from "./__fixtures__/give-payment-tx.json";
 
@@ -113,87 +116,157 @@ describe("parseRecipients", () => {
   });
 });
 
-const sale = (over: Partial<GiveSale>): GiveSale => ({
-  id: "i",
-  date: "2026-12-01T00:00:00Z",
-  storeId: "s",
-  store: "Store",
-  currency: "USD",
-  total: 10,
-  discountPct: 10,
-  discount: 1,
-  txid: "a".repeat(64),
-  split: {
-    recipients: [{ address: CHURCH, name: "Monson Church", city: null, amount: 0.8 }],
-    given: 0.8,
-    program: 0.2,
-    merchant: 9,
-  },
-  ...over,
+describe("giveSplitProblem: is this payment the sale's Give split?", () => {
+  const P = [EGIVING_PROGRAM_ADDRESS];
+  const good = [
+    { address: MERCHANT, amount: 9 },
+    { address: CHURCH, amount: 0.8 },
+    { address: EGIVING_PROGRAM_ADDRESS, amount: 0.2 },
+  ];
+  it("accepts the real Give payment for its $4.00 sale", () => {
+    expect(giveSplitProblem(realOutputs(), MERCHANT, registry, P, 4)).toBeNull();
+  });
+  it("accepts a split that pays more than the sale in total", () => {
+    expect(
+      giveSplitProblem([...good, { address: CHURCH, amount: 5 }], MERCHANT, registry, P, 10),
+    ).toBeNull();
+  });
+  it.each([
+    ["no outputs", [], 10, "no token outputs"],
+    ["an output with no address", [...good, { address: null, amount: 1 }], 10, "no address"],
+    ["an output with no amount", [...good, { address: CHURCH, amount: 0 }], 10, "no amount"],
+    ["nothing to the store", good.slice(1), 10, "store's address"],
+    ["no program share", good.slice(0, 2), 10, "one program share, found 0"],
+    [
+      "two program shares",
+      [...good, { address: EGIVING_PROGRAM_ADDRESS, amount: 0.2 }],
+      10,
+      "one program share, found 2",
+    ],
+    ["no cause share", [good[0], good[2]], 10, "no share went to a cause"],
+    [
+      "the store paid in full (an ordinary payment)",
+      [{ address: MERCHANT, amount: 10 }, good[1], good[2]],
+      10,
+      "paid in full",
+    ],
+    ["a payment that does not cover the sale", good, 12, "does not add up"],
+    [
+      "a partial transfer",
+      [
+        { address: MERCHANT, amount: 4 },
+        { address: CHURCH, amount: 0.4 },
+        { address: EGIVING_PROGRAM_ADDRESS, amount: 0.1 },
+      ],
+      10,
+      "does not add up",
+    ],
+    ["a sale with no amount", good, 0, "no amount"],
+  ])("refuses %s", (_name, outputs, sale, why) => {
+    expect(giveSplitProblem(outputs, MERCHANT, registry, P, sale)).toContain(why);
+  });
+  it("allows a half-cent rounding gap, and no more", () => {
+    const o = [
+      { address: MERCHANT, amount: 9 },
+      { address: CHURCH, amount: 0.796 },
+      { address: EGIVING_PROGRAM_ADDRESS, amount: 0.2 },
+    ];
+    expect(giveSplitProblem(o, MERCHANT, registry, P, 10)).toBeNull();
+    o[1] = { address: CHURCH, amount: 0.79 };
+    expect(giveSplitProblem(o, MERCHANT, registry, P, 10)).toContain("does not add up");
+  });
 });
 
-describe("summarizeGive", () => {
-  it("totals sales, causes, program and what the store received", () => {
-    const other = "TotherCause22222222222222222222222";
-    const s = summarizeGive([
-      sale({ id: "1" }),
-      sale({
-        id: "2",
-        total: 20,
-        split: {
-          recipients: [{ address: CHURCH, name: "Monson Church", city: null, amount: 1.6 }],
-          given: 1.6,
-          program: 0.4,
-          merchant: 18,
-        },
-      }),
-      sale({
-        id: "3",
-        total: 5,
-        split: {
-          recipients: [{ address: other, name: null, city: null, amount: 0.4 }],
-          given: 0.4,
-          program: 0.1,
-          merchant: 4.5,
-        },
-      }),
+describe("nextGiveTry: each unread sale waits on its own", () => {
+  const down = "the blockchain explorer could not be reached" as const;
+  const none = "no confirmed payment on record yet" as const;
+  const bad = "no payment on this sale is a Give split that adds up" as const;
+  it("backs off further after each failed try", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((n) => nextGiveTry(n, down).waitMinutes)).toEqual([
+      1, 5, 15, 60, 180, 360, 720,
     ]);
-    expect(s.sales).toBe(3);
-    expect(s.salesTotal).toBe(35);
-    expect(s.given).toBe(2.8);
-    expect(s.program).toBe(0.7);
-    expect(s.received).toBe(31.5);
-    expect(s.pending).toBe(0);
-    expect(s.causes).toEqual([
-      { address: CHURCH, name: "Monson Church", city: null, sales: 2, amount: 2.4 },
-      { address: other, name: UNNAMED_CAUSE, city: null, sales: 1, amount: 0.4 },
-    ]);
-    expect(s.given + s.program + s.received).toBeCloseTo(s.salesTotal, 8);
+    expect([1, 7].map((n) => nextGiveTry(n, none).status)).toEqual(["waiting", "waiting"]);
   });
-
-  it("counts a sale with no split yet as pending and keeps its money out of the split totals", () => {
-    const s = summarizeGive([
-      sale({ id: "1" }),
-      sale({ id: "2", total: 50, split: null, txid: null }),
-    ]);
-    expect(s.sales).toBe(2);
-    expect(s.pending).toBe(1);
-    expect(s.salesTotal).toBe(60);
-    expect(s.given).toBe(0.8);
-    expect(s.received).toBe(9);
-    expect(s.causes).toHaveLength(1);
-  });
-
-  it("handles no sales", () => {
-    expect(summarizeGive([])).toEqual({
-      sales: 0,
-      salesTotal: 0,
-      given: 0,
-      program: 0,
-      received: 0,
-      pending: 0,
-      causes: [],
+  it("marks a sale for review after 8 tries, and looks again daily", () => {
+    expect(nextGiveTry(8, down)).toEqual({
+      status: "review",
+      waitMinutes: GIVE_REVIEW_RETRY_MINUTES,
     });
+    expect(nextGiveTry(50, none)).toEqual({ status: "review", waitMinutes: 1440 });
+  });
+  it("marks a readable payment that does not add up for review on the second try", () => {
+    expect(nextGiveTry(1, bad)).toEqual({ status: "waiting", waitMinutes: 1 });
+    expect(nextGiveTry(2, bad).status).toBe("review");
+  });
+  it("never returns a wait of zero", () => {
+    for (let n = 0; n < 20; n++)
+      for (const f of [down, none, bad]) expect(nextGiveTry(n, f).waitMinutes).toBeGreaterThan(0);
+  });
+});
+
+describe("parseGiveSummary", () => {
+  it("reads the database's totals", () => {
+    const s = parseGiveSummary({
+      sales: 5,
+      resolved: 3,
+      waiting: 1,
+      review: 1,
+      gross: [
+        { currency: "USD", sales: 4, amount: "86.00" },
+        { currency: "EUR", sales: 1, amount: 4 },
+      ],
+      given: "2.72",
+      program: 0.68,
+      received: 30.6,
+      causes: [
+        { address: CHURCH, name: "Monson Church", city: "Monson, MA", sales: 3, amount: "2.12" },
+        { address: "Tx", name: null, city: "", sales: 1, amount: 0.6 },
+        { name: "no address" },
+      ],
+    });
+    expect(s).toEqual({
+      sales: 5,
+      resolved: 3,
+      waiting: 1,
+      review: 1,
+      gross: [
+        { currency: "USD", sales: 4, amount: 86 },
+        { currency: "EUR", sales: 1, amount: 4 },
+      ],
+      given: 2.72,
+      program: 0.68,
+      received: 30.6,
+      causes: [
+        { address: CHURCH, name: "Monson Church", city: "Monson, MA", sales: 3, amount: 2.12 },
+        { address: "Tx", name: UNNAMED_CAUSE, city: null, sales: 1, amount: 0.6 },
+      ],
+    });
+  });
+  it("turns anything unexpected into zeros", () => {
+    for (const v of [null, undefined, "x", 5, [], { sales: "abc", gross: "x", causes: {} }]) {
+      expect(parseGiveSummary(v)).toEqual({
+        sales: 0,
+        resolved: 0,
+        waiting: 0,
+        review: 0,
+        gross: [],
+        given: 0,
+        program: 0,
+        received: 0,
+        causes: [],
+      });
+    }
+  });
+});
+
+describe("page size", () => {
+  it("stays under the database's 1,000-row limit, with room for the one extra row that signals another page", () => {
+    expect(GIVE_PAGE_MAX + 1).toBeLessThanOrEqual(1000);
+    const overview = readFileSync("src/lib/give-overview.server.ts", "utf8");
+    expect(overview).toContain("Math.min(Math.floor(filters.limit), GIVE_PAGE_MAX)");
+    expect(readFileSync("src/routes/_authenticated.give.tsx", "utf8")).toContain(
+      "const EXPORT_ROWS = GIVE_PAGE_MAX;",
+    );
   });
 });
 
@@ -211,6 +284,7 @@ describe("who can see and write Give shares", () => {
   const sql = readFileSync("drizzle/migrations/0091_give_sale_shares.sql", "utf8");
   const fns = readFileSync("src/lib/give-overview.functions.ts", "utf8");
   const overview = readFileSync("src/lib/give-overview.server.ts", "utf8");
+  const reader = readFileSync("src/lib/give-shares.server.ts", "utf8");
 
   it("the table has row security on, read-only for members, by the store-team rule", () => {
     expect(sql).toContain("ALTER TABLE public.give_sale_shares ENABLE ROW LEVEL SECURITY;");
@@ -224,16 +298,43 @@ describe("who can see and write Give shares", () => {
     expect(sql).not.toMatch(/TO anon/);
   });
 
-  it("the server function requires sign-in and reads sales as the caller", () => {
-    expect(fns).toContain(".middleware([requireSupabaseAuth])");
-    expect(fns).toContain("buildGiveOverview(context.supabase as never, data)");
+  it("only the server may claim work; the totals run as the caller", () => {
+    expect(sql).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.claim_give_sale_shares(integer, uuid[]) FROM PUBLIC, anon, authenticated;",
+    );
+    expect(sql).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.enqueue_give_sale_share() FROM PUBLIC, anon, authenticated;",
+    );
+    expect(sql).toMatch(
+      /FUNCTION public\.give_overview\([^)]*\)\s+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER/,
+    );
+    expect(sql).toContain("FOR UPDATE SKIP LOCKED");
+    expect(sql).toContain("ORDER BY s.next_try_at, s.invoice_id");
+    // "All stores" is narrowed to the caller's visible stores, read under the stores table's own rule.
+    expect(sql).toContain("ELSE ARRAY(SELECT st.id FROM public.stores st) END)");
+    expect(overview).toContain(
+      'if (ids.length <= GIVE_NARROW_STORES_MAX) q = q.in("store_id", ids);',
+    );
+  });
+
+  it("every server function requires sign-in and reads as the caller", () => {
+    expect(fns.match(/createServerFn/g)).toHaveLength(4); // the import and three functions
+    expect(fns.match(/\.middleware\(\[requireSupabaseAuth\]\)/g)).toHaveLength(3);
+    expect(fns.match(/context\.supabase as never/g)).toHaveLength(3);
     expect(fns).not.toContain("supabaseAdmin");
     expect(overview).not.toContain("supabaseAdmin");
     expect(overview).not.toContain("client.server");
   });
 
+  it("a resolved row is never rewritten", () => {
+    expect(reader.match(/\.neq\("status", "resolved"\)/g)).toHaveLength(2);
+    expect(reader).not.toContain(".upsert(");
+    expect(reader).not.toContain(".insert(");
+    expect(reader).not.toContain(".delete(");
+  });
+
   it("returns no customer details", () => {
-    for (const src of [overview, readFileSync("src/lib/give-shares.server.ts", "utf8")]) {
+    for (const src of [overview, reader, sql]) {
       expect(src).not.toMatch(/customer_email|buyer_email|customer_name|description/);
     }
   });
